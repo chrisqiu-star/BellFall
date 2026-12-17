@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 108">
+ <defs>
+  <linearGradient id="metal" x2=".68" y2="1"><stop stop-color="#715033"/><stop offset=".22" stop-color="#f8da91"/><stop offset=".51" stop-color="#8e5c2e"/><stop offset=".8" stop-color="#f2c984"/><stop offset="1" stop-color="#714223"/></linearGradient>
+  <radialGradient id="disc"><stop stop-color="#b14c1c"/><stop offset=".45" stop-color="#522012"/><stop offset=".83" stop-color="#17151a"/><stop offset="1" stop-color="#302627"/></radialGradient>
+  <path id="leaf" d="M50 5 53 18 50 14 47 18Z" fill="url(#metal)"/>
+  <g id="rays"><use href="#leaf"/><use href="#leaf" transform="rotate(15 50 54)"/><use href="#leaf" transform="rotate(30 50 54)"/><use href="#leaf" transform="rotate(45 50 54)"/><use href="#leaf" transform="rotate(60 50 54)"/><use href="#leaf" transform="rotate(75 50 54)"/></g>
+ </defs>
+ <path d="M50 0 56 10 89 28 94 53 86 80 57 97 50 108 43 97 14 80 6 53 11 28 44 10Z" fill="#211b19" stroke="url(#metal)" stroke-width="1.1"/>
+ <circle cx="50" cy="54" r="42" fill="#221b15" stroke="url(#metal)" stroke-width="2.4"/>
+ <circle cx="50" cy="54" r="38" fill="url(#disc)" stroke="#f1c579" stroke-width="1.2"/>
+ <circle cx="50" cy="54" r="34" fill="none" stroke="#92693d" stroke-width="2.3" stroke-dasharray="1 3"/>
+ <use href="#rays"/><use href="#rays" transform="rotate(90 50 54)"/><use href="#rays" transform="rotate(180 50 54)"/><use href="#rays" transform="rotate(270 50 54)"/>
+ <g stroke="url(#metal)" fill="none"><circle cx="50" cy="53" r="19"/><path d="M50 24 78 56 50 85 22 56Z"/><path d="M17 54h66M50 18v70"/></g>
+ <path fill="url(#metal)" d="M50 24 55 45 72 35 61 53 74 58 55 59 50 83 45 59 26 58 39 53 28 35 45 45Z"/>
+ <path d="M50 30 54 50 67 55 53 55 50 78 47 55 33 55 46 50Z" fill="#fff1b6"/>
+ <path d="m50 46 5 7-5 10-5-10z" fill="#ef7c25" stroke="#ffe797"/>
+</svg>

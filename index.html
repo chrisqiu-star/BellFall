@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#211c1d">
+<title>Bellfall</title>
+<link rel="icon" type="image/svg+xml" href="mark.svg">
+<link rel="stylesheet" href="style.css?v=151aec9f34">
+<script type="importmap">
+{
+  "imports": {
+    "./art.js": "./art.js?v=bdc0b1c5cf",
+    "./audio.js": "./audio.js?v=9cf2d028bc",
+    "./choreography.js": "./choreography.js?v=d97a95f932",
+    "./controls.js": "./controls.js?v=c553c5e31a",
+    "./effects.js": "./effects.js?v=bb5d51bbdf",
+    "./game.js": "./game.js?v=3f056b4791",
+    "./i18n.js": "./i18n.js?v=7b1cd98e41",
+    "./knight.js": "./knight.js?v=70b92e3d70",
+    "./moves.js": "./moves.js?v=6d7a5dd438",
+    "./practice.js": "./practice.js?v=6b60d96462",
+    "./regalia.js": "./regalia.js?v=9999eef7fe",
+    "./render.js": "./render.js?v=95e8265764",
+    "./resonance.js": "./resonance.js?v=c7c7d634ad",
+    "./shadows.js": "./shadows.js?v=b506a467e8",
+    "./shield.js": "./shield.js?v=b71cd4b54d",
+    "./starfire.js": "./starfire.js?v=4b5ba94bfe",
+    "./swordplay.js": "./swordplay.js?v=eb32c8d26d",
+    "./world.js": "./world.js?v=6168c132ec"
+  }
+}
+</script>
+</head>
+<body>
+<main id="game" tabindex="0" aria-label="Bellfall, a third-person action game" data-zh-aria-label="暮钟残响，第三人称动作游戏">
+ <canvas id="sky"></canvas><canvas id="scene"></canvas><canvas id="fx"></canvas>
+ <div class="veil"></div><div id="hurt"></div>
+ <div id="roundFade" aria-hidden="true"></div>
+ <div id="cinema" hidden aria-hidden="true">
+  <div class="shotTitle"><i></i><span id="shotName"></span><i></i></div>
+ </div>
+ <div id="hud">
+  <div class="status">
+   <div class="rails">
+    <div class="rail"><div class="lost" id="loss"></div><div id="hp"></div></div>
+    <div class="rail energy"><div id="st"></div></div>
+   </div>
+   <img src="mark.svg" alt="">
+  </div>
+  <div id="defense">
+  <button id="block" data-act="block" aria-pressed="false">
+   <svg viewBox="0 0 32 40" aria-hidden="true">
+    <path d="M16 2 24 7 29 5 28 13 30 15Q28 29 16 38Q4 29 2 15L4 13 3 5 8 7Z" fill="#511a18" stroke="currentColor" stroke-width="2"/>
+    <path d="M16 6 18 15 26 10 23 16 19 18 25 17 18 22 16 32 14 22 7 17 13 18 9 16 6 10 14 15Z" fill="currentColor"/>
+    <circle cx="16" cy="18" r="3.4" stroke="#47231a" stroke-width="1.5" fill="#ffe18f"/>
+   </svg>
+   <kbd data-bind="block">Z</kbd><span id="blockTitle">Guard</span>
+  </button>
+  <button id="parry" data-act="parry">
+   <svg viewBox="0 0 36 40" aria-hidden="true">
+    <path d="M18 3 21 14 31 8 25 18 34 21 24 24 29 33 20 28 17 38 14 27 5 31 10 23 2 19 12 16 7 7 15 13Z" fill="#542314" stroke="currentColor" stroke-width="1.6"/>
+    <path d="M18 8 20 18 28 20 20 22 17 32 15 22 8 19 15 18Z" fill="#ffdf93"/>
+   </svg>
+   <kbd data-bind="parry">F</kbd><span id="parryTitle">Parry</span>
+  </button>
+  </div>
+  <div id="place"><span id="region">The Sundered Span</span><div id="english">BELLFALL</div></div>
+  <canvas id="compass"></canvas>
+  <div id="drill" hidden>
+   <div class="drillHeading"><span data-zh="弹反练习">Parry practice</span><i></i><strong id="drillName"></strong><i></i><button id="leaveDrill" data-zh="退出练习">Exit practice</button></div>
+   <div class="drillStats">
+    <span><span data-zh="格挡">Guards</span> <b id="drillBlocks">0</b></span>
+    <span><span data-zh="弹反">Parries</span> <b id="drillParries">0</b></span>
+    <span><span data-zh="处决">Executions</span> <b id="drillCounters">0</b></span>
+    <span><span data-zh="最快">Best</span> <b id="drillBest">—</b></span>
+   </div>
+  </div>
+  <div id="tools">
+   <div class="loot" title="Bell shards earned in combat" data-zh-title="击败敌人获得的钟屑"><svg viewBox="0 0 32 40" fill="none" aria-label="Bell shards" data-zh-aria-label="钟屑"><path d="M17 1 24 18 15 36 8 20Z" fill="#be7e32" stroke="#efcb85"/><path d="M17 1 17 17 8 20Z" fill="#ffdf9a"/><path d="M24 18 17 17 15 36" fill="#f7c560"/><path d="M1 13 9 31 4 26Zm30-3-9 19 6-5Z" fill="#e3b86e"/></svg><span id="score">0</span></div>
+   <button id="language" lang="zh-CN" title="Switch to Chinese" aria-label="Switch to Chinese">中文</button>
+   <button id="sound" aria-label="Mute" title="Sound M">
+     <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor" stroke="none"/><path class="on" d="M15.5 8.5a5 5 0 0 1 0 7m2.8-10a9 9 0 0 1 0 13"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg>
+   </button>
+   <button id="full" aria-label="Toggle fullscreen" data-zh-aria-label="切换全屏" title="Fullscreen H"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
+   <button id="menu" aria-label="Pause and controls" data-zh-aria-label="暂停和操作说明" title="Pause and controls Esc"><svg viewBox="0 0 24 24"><path d="M8.5 5.5v13m7-13v13" stroke-width="3"/></svg></button>
+  </div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+   <defs>
+    <linearGradient id="bronze" x1=".13" x2=".8" y2="1"><stop stop-color="#82562a"/><stop offset=".32" stop-color="#ffe9b2"/><stop offset=".57" stop-color="#ab7136"/><stop offset=".87" stop-color="#ffeab4"/><stop offset="1" stop-color="#a67037"/></linearGradient>
+    <radialGradient id="aura"><stop stop-color="currentColor" stop-opacity=".71"/><stop offset=".54" stop-color="currentColor" stop-opacity=".24"/><stop offset="1" stop-color="#1a120f" stop-opacity=".08"/></radialGradient>
+    <g id="sunMark">
+     <path d="M60 22 66 49 90 37 71 57 96 63 68 68 60 98 53 68 25 63 49 56 31 37 54 49Z"/>
+     <path d="M42 74C17 44 64 19 89 51 52 26 34 57 42 74M78 47C103 78 56 103 31 71 68 96 86 65 78 47"/>
+     <path d="M60 44 54 60 60 77 66 60Z" fill="#fff6d9"/>
+    </g>
+    <g id="moonMark">
+     <path d="M66 25C15 31 24 113 91 77 50 83 38 46 66 25"/>
+     <path d="M73 33 76 49 90 53 76 56 73 73 69 56 55 53 69 49ZM56 54 59 62 66 65 59 67 56 76 54 67 47 65 54 62Z" fill="#e8faff"/>
+     <path d="M32 84Q64 99 88 67Q69 105 32 84"/>
+    </g>
+    <g id="treeMark">
+     <path d="M60 23 66 43 61 48 64 71 81 84 60 79 39 84 56 71 59 48 54 43ZM42 32 48 48 59 55 59 61 42 51 35 38 43 44ZM78 32 72 48 61 55 61 61 78 51 85 38 77 44ZM29 52 45 62 58 64 58 70 39 65ZM91 52 75 62 62 64 62 70 81 65Z"/>
+     <path d="M60 39 56 57 60 89 64 57Z" fill="#f8ffda"/>
+    </g>
+   </defs>
+  </svg>
+  <div id="roster">
+   <div class="heroname"><span id="heroName">Ember Knight</span><span id="heroStyle">Balanced</span></div>
+   <div class="seals" id="seals" role="group" aria-label="Select hero" data-zh-aria-label="选择角色"></div>
+   <div id="heroDetail"></div>
+  </div>
+  <div id="combo" hidden><div id="points"><i></i><i></i><i></i><i></i><i></i></div><span id="moveName"></span></div>
+  <div id="artChoices" hidden>
+   <div class="stanceHead"><strong data-zh="星火架势">Starfire</strong><span><span data-zh="体力">Stamina</span> <b id="stanceStamina">140</b></span></div>
+   <button id="artLight" data-act="light">
+    <svg viewBox="0 0 36 36" aria-hidden="true">
+     <path d="M2 32Q7 18 23 9Q12 20 2 32M5 33Q12 25 26 21Q13 23 5 33M2 28Q3 14 17 7Q5 17 2 28"/>
+     <path d="M24 2 26 10 34 13 26 15 23 23 21 15 13 13 21 11Z" stroke="#ddfbff"/>
+    </svg>
+    <kbd data-bind="light">LMB</kbd><span data-zh="彗星波">Comet Wave</span><b id="cometCost"></b>
+   </button>
+   <button id="artHeavy" data-act="heavy">
+    <svg viewBox="0 0 36 36" aria-hidden="true">
+     <path d="M6 24Q1 16 11 8L10 17Q19 10 16 1Q27 6 24 15L30 10Q31 18 24 21L21 19Q22 14 20 11Q19 17 11 21ZM2 27Q14 30 35 17Q26 27 6 30ZM13 31Q23 29 29 25Q22 34 13 31Z"/>
+    </svg>
+    <kbd data-bind="heavy">RMB</kbd><span data-zh="火焰横扫">Flame Sweep</span><b id="flameCost"></b>
+   </button>
+  </div>
+  <button id="skill" data-act="skill" title="Skill C">
+   <svg viewBox="0 0 120 120" aria-hidden="true">
+    <path d="M60 2 118 60 60 118 2 60Z" fill="#17151c" stroke="url(#bronze)" stroke-width="2"/>
+    <path d="M60 8 112 60 60 112 8 60Z" fill="url(#aura)" stroke="url(#bronze)"/>
+    <path fill="url(#bronze)" d="m60 8 5 14-5-3-5 3zM8 60l14-5-3 5 3 5zm104 0-14 5 3-5-3-5zM60 112l-5-14 5 3 5-3z"/>
+    <use id="skillMark" fill="currentColor" href="#sunMark"/>
+    <circle id="timer" cx="60" cy="60" r="35" fill="none" stroke="currentColor" transform="rotate(-90 60 60)" stroke-width="3" pathLength="1" stroke-dasharray="1"/>
+   </svg>
+   <b id="cd"></b>
+   <span><kbd data-bind="skill">C</kbd><span id="skillName">Starfire</span></span>
+  </button>
+  <button id="ultimate" data-act="ultimate" title="Ultimate · Flamewings G">
+   <svg viewBox="0 0 120 120" aria-hidden="true">
+    <path d="M60 1 119 60 60 119 1 60Z" fill="#19151a" stroke="url(#bronze)" stroke-width="2"/>
+    <path d="M60 8 112 60 60 112 8 60Z" fill="url(#aura)" stroke="url(#bronze)"/>
+    <path d="M60 5 115 60 60 115 5 60Z" id="chargeArc" fill="none" stroke-width="5" stroke="currentColor" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+    <g id="wingSeal" fill="currentColor">
+     <path id="wingHalf" d="M55 65Q36 61 23 36L39 44 32 30Q51 39 55 65M53 69Q37 68 29 52L46 60ZM51 72 33 64 41 72Z"/>
+     <use href="#wingHalf" transform="translate(120 0) scale(-1 1)"/>
+     <path d="M60 19 64 34 61 57 68 54 69 58 62 61 62 69 60 72 58 69 58 61 51 58 52 54 59 57 56 34Z" fill="#fff1b0"/>
+    </g>
+    <g id="bellSeal" stroke="currentColor" fill="none">
+     <circle cx="60" cy="38" r="4" stroke-width="2.8"/>
+     <path d="M38 65 Q45 59 45 51 A15 12 0 0 1 75 51 Q75 59 82 65Z" fill="currentColor"/>
+     <path d="M40 61 80 61M56 40Q50 51 51 60M64 40Q70 51 69 60" stroke="#372727" stroke-width="1.6"/>
+     <path d="M36 68H84M58 71H62" stroke-width="3" stroke-linecap="round"/>
+     <path d="M38 48Q35 50 35 56M82 48Q85 50 85 56M33 45Q28 50 28 57M87 45Q92 50 92 57" stroke-width="2"/>
+    </g>
+    <text x="60" y="89" id="chargeLabel" text-anchor="middle" fill="#ffefc8">0%</text>
+   </svg>
+   <span><kbd data-bind="ultimate">G</kbd><span id="ultimateName">Flamewings</span></span>
+  </button>
+  <button id="execute" data-act="execute" hidden><kbd data-bind="execute">X</kbd><span id="executeTitle">Execute</span><small id="counterTime" hidden></small><i id="counterBar" hidden></i></button>
+  <button id="potion" title="Use flask R" aria-label="Use flask" data-zh-aria-label="使用余晖瓶">
+   <img src="flask.svg" alt=""><b id="num">3</b><span><kbd data-bind="drink">R</kbd><span data-zh="余晖瓶">Flask</span></span>
+  </button>
+  <div id="instructions">
+   <span><kbd id="moveKeys">WASD</kbd><span data-zh="移动">Move</span></span>
+   <span id="attackKeys"><svg viewBox="0 0 40 24"><rect x="2" y="2" width="14" height="20" rx="7"/><rect x="23" y="2" width="14" height="20" rx="7"/><path d="M2 10h14m7 0h14M9 2v8m21-8v8"/><path fill="currentColor" d="M3 9Q3 3 8 3v6ZM36 9Q36 3 31 3v6Z"/></svg><span data-zh="连击 / 重击">Combo / Heavy</span></span>
+   <span><kbd data-bind="jump">Space</kbd><span data-zh="跳跃">Jump</span></span><span><kbd data-bind="roll">Ctrl</kbd><span data-zh="翻滚">Roll</span></span><span><kbd data-bind="lock">Q</kbd><span data-zh="锁定">Lock on</span></span><span><kbd>Esc</kbd><span data-zh="菜单">Menu</span></span>
+  </div>
+  <div id="info" role="status"></div><button id="prompt" hidden></button>
+  <div id="boss" hidden>
+   <div class="bossTitle"><span id="bossname"><span data-zh="守钟人 · 沃铎">Vord, Bellkeeper</span> <small id="bossValue"></small></span><span id="opening"></span><span id="phase"></span></div>
+   <div class="bossLife" role="meter" aria-label="Bellkeeper health" data-zh-aria-label="守钟人的生命值" aria-valuemin="0" id="bossLife"><div class="rail"><div id="blost" class="lost"></div><div id="bhp"></div></div></div>
+   <div class="guardLine">
+    <svg viewBox="0 0 24 28" aria-hidden="true"><path d="M12 1 22 5V13Q21 21 12 26Q3 21 2 13V5Z"/><path d="M12 5 16 13 12 21 8 13Z"/><path class="fracture" d="M15 0 8 11 15 15 8 28"/></svg>
+    <span id="guardLabel">Poise</span>
+    <div id="guardTrack" role="meter" aria-label="Bellkeeper poise" data-zh-aria-label="守钟人的韧性" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+     <div id="guardLost"></div><div id="poise"></div><div class="divisions"></div><div id="countdown"></div>
+    </div>
+    <span id="guardValue">100 / 100</span>
+   </div>
+  </div>
+  <div id="rupture" role="status" hidden><div data-zh="破防">Poise broken</div><span id="advantage"></span></div>
+  <div id="mobile">
+   <div id="joy"><div></div></div>
+   <button data-act="light" class="slash" data-zh="斩">Slash</button><button data-act="heavy" class="big" data-zh="重击">Heavy</button>
+   <button data-act="jump" class="jump" data-zh="跳跃">Jump</button>
+   <button data-act="roll" class="dodge" data-zh="翻滚">Roll</button><button data-act="lock" class="lock" data-zh="锁定">Lock</button>
+  </div>
+ </div>
+ <div id="overlay" hidden>
+  <section id="pause" hidden>
+   <div id="languages" role="group" aria-label="Language" data-zh-aria-label="语言">
+    <button lang="en" data-lang="en">English</button><button lang="zh-CN" data-lang="zh">中文</button>
+   </div>
+   <div class="eyebrow">B E L L F A L L</div><h1 data-zh="暮钟残响">Paused</h1>
+   <p id="quest"></p>
+   <div id="lineup" role="group" aria-label="Change hero" data-zh-aria-label="更换角色"></div><div id="skillTip"></div>
+   <p id="specialTip"></p>
+   <div class="keys" id="quickGuide"></div>
+   <p class="tip" id="guide"></p>
+   <button id="resume" class="choice">Resume</button>
+   <div class="sub"><button id="editKeys"><svg viewBox="0 0 24 18" aria-hidden="true"><rect x="1" y="2" width="22" height="14" rx="2"/><path d="M4 6h2m2 0h2m2 0h2m2 0h3M4 9h2m2 0h2m2 0h2m2 0h3M7 12h10"/></svg><span data-zh="键位设置">Key bindings</span></button><button id="assist" aria-controls="difficulty">Difficulty · Standard</button><button id="practice">Parry practice</button><button id="skip" data-zh="直达守钟人">Skip to boss</button><button id="quality">Quality · Auto</button></div>
+  </section>
+  <section id="difficulty" hidden aria-labelledby="difficultyTitle">
+   <div class="eyebrow">B E L L F A L L</div>
+   <h1 id="difficultyTitle" data-zh="挑战难度">Difficulty</h1>
+   <p id="modeNote" data-zh="选择难度后立即生效，守钟人的剩余生命比例不变。">Changes apply immediately. The boss keeps the same percentage of health.</p>
+   <div class="modeTable">
+    <div class="modeHead" aria-hidden="true"><span data-zh="守钟人">Bellkeeper</span><span data-zh="生命值">Health</span><span data-zh="攻速">Speed</span><span data-zh="伤害">Damage</span></div>
+    <div id="levelList" role="group" aria-label="Choose difficulty" data-zh-aria-label="选择难度"></div>
+   </div>
+   <div class="modeFooter"><span id="modeCurrent"></span><button id="closeMode" class="choice"><span data-zh="返回">Back</span> <kbd>Esc</kbd></button></div>
+  </section>
+  <section id="controls" hidden aria-labelledby="controlsTitle">
+   <div id="keyContent">
+    <div class="eyebrow">B E L L F A L L</div>
+    <h1 id="controlsTitle" data-zh="键位设置">Key bindings</h1>
+    <div id="keyTabs" role="group" aria-label="Binding categories" data-zh-aria-label="按键分类">
+     <button id="primaryKeys" data-zh="移动与战斗">Movement &amp; combat</button><button id="extraKeys" data-zh="视角与快捷键">Camera &amp; shortcuts</button>
+    </div>
+    <p id="bindingNote" role="status"></p>
+    <div id="bindGrid"></div>
+    <div class="bindingActions">
+     <button id="discardKeys" data-zh="取消">Cancel</button><button id="resetKeys" data-zh="恢复默认">Reset defaults</button><button id="saveKeys" data-zh="保存并返回">Save &amp; return</button>
+    </div>
+    <div class="tip" data-zh="仅保存在当前浏览器。Esc 和 Enter 为菜单保留键。">Saved in this browser. Esc and Enter are reserved for menus.</div>
+   </div>
+   <div id="capture" hidden role="dialog" aria-modal="true" aria-labelledby="captureName" aria-describedby="captureHelp">
+    <div class="eyebrow" data-zh="设 置 按 键">CHOOSE A KEY</div>
+    <h2 id="captureName"></h2><p id="captureHelp" role="status"></p>
+    <button id="cancelCapture" class="choice"><span data-zh="取消">Cancel</span> <kbd>Esc</kbd></button>
+   </div>
+  </section>
+  <section id="result" hidden>
+   <div id="outTop" class="eyebrow"></div><h1 id="outTitle"></h1><p id="outText"></p>
+   <button id="retry" class="choice">Return to beacon</button><button id="again" hidden data-zh="再战守钟人">Fight the Bellkeeper again</button>
+   <div class="tip" data-zh="按 Enter 确认">Press Enter to confirm</div>
+  </section>
+ </div>
+ <div id="loading"><img src="mark.svg" alt=""><p data-zh="暮钟残响">Bellfall</p><small data-zh="正在载入钟城">Loading the city</small></div>
+</main>
+<script type="module" src="main.js?v=ba84f6dd3a"></script>
+</body>
+</html>

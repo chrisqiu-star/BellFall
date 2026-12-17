@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+ <defs>
+  <linearGradient id="g" x1="0" y1="0" x2=".87" y2=".94"><stop stop-color="#6a4720"/><stop offset=".32" stop-color="#ffdfa1"/><stop offset=".64" stop-color="#956329"/><stop offset=".84" stop-color="#ffe3a4"/><stop offset="1" stop-color="#9a6a34"/></linearGradient>
+  <radialGradient id="glow"><stop stop-color="#fca23d"/><stop offset=".45" stop-color="#7c3e16"/><stop offset="1" stop-color="#130f0c"/></radialGradient>
+  <radialGradient id="wine" cx=".36" cy=".68" r=".68"><stop stop-color="#fffcc5"/><stop offset=".24" stop-color="#ffeb60"/><stop offset=".51" stop-color="#ff9211"/><stop offset=".82" stop-color="#aa380b"/><stop offset="1" stop-color="#52230e"/></radialGradient>
+ </defs>
+ <path d="M60 2 118 60 60 118 2 60Z" fill="#161213" stroke="url(#g)" stroke-width="2"/>
+ <path d="M60 8 112 60 60 112 8 60Z" fill="url(#glow)" stroke="url(#g)"/>
+ <path fill="url(#g)" d="m60 8 5 14-5-3-5 3zM8 60l14-5-3 5 3 5zm104 0-14 5 3-5-3-5zM60 112l-5-14 5 3 5-3z"/>
+ <path d="M52 32h16l-2 9q0 8 10 13Q88 64 80 80L68 91H52L40 80Q32 63 44 54q10-6 10-13Z" fill="url(#wine)" stroke="#f7d690" stroke-width="1.8"/>
+ <path d="M40 62q7-4 18 0t22-1M52 38h16m-17 4h18" stroke="#ffefac" stroke-width="1.3" fill="none"/>
+ <g fill="url(#g)"><path d="m53 28-2-6h18l-2 6zM47 28l4 8h18l4-8zm4 15-5 6 14 5 14-5-6-6zM38 74l5 11 10 5-4 4h22l-4-4 10-5 5-11-10 9-12 3-12-3z"/><path d="M60 44 52 59 60 79 68 59Z"/></g>
+ <path d="M60 51 56 60 60 68 64 60Z" fill="#fff4b5"/><path d="M48 55Q37 64 44 73" fill="none" stroke="#fff9db" stroke-width="3.6" stroke-linecap="round"/>
+ <path fill="#fff7be" d="m76 40 2 6 6 2-6 1-2 6-1-6-6-1 6-2zm-39 8 1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
+</svg>
