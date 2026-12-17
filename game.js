@@ -1,17 +1,17 @@
 import {SEAL} from './finale.js';
 import {L,t} from './i18n.js';
-import {STAMINA,SENTINEL,HEROES,LIGHT,HEAVY,RUSH,AIR,SKILLS,STARFIRE,leap,EXECUTE,ULTIMATE,WINGS,CHARGE} from './moves.js';
+import {STAMINA,SENTINEL,HEROES,LIGHT,HEAVY,EDGE,RUSH,AIR,SKILLS,STARFIRE,leap,EXECUTE,ULTIMATE,WINGS,CHARGE} from './moves.js';
 import {cos,sin,hypot,atan2,min,max,clamp,abs,PI,mix,exp} from './render.js';
 import {center,width,lamps,relic} from './world.js';
 export const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 export const bearing=(a,b)=>atan2(b.x-a.x,a.z-b.z);
 export const wrap=a=>atan2(sin(a),cos(a)),turn=(a,b,t)=>a+wrap(b-a)*clamp(t);
-export const BOSS_HP=Object.freeze({relaxed:610,standard:1200,hard:2400,legendary:3600});
+export const BOSS_HP=Object.freeze({relaxed:610,standard:1200,hard:2400,legendary:4800});
 export const MODES=Object.freeze({
  relaxed:  {name:'轻松',speed:1,  damage:.57, chain:1,echo:false,detail:'受到的伤害降低，治疗与体力恢复增强'},
  standard: {name:'标准',speed:1,  damage:1,   chain:1,echo:false,detail:'单次出招，半血后释放冲击波'},
  hard:     {name:'困难',speed:1.2,damage:1.25,chain:2,echo:false,detail:'突进或横扫后接反向斩击'},
- legendary:{name:'传奇',speed:1.2,damage:1.3, chain:3,echo:true, detail:'三连击以重砸收尾，半血后释放双重冲击波'}
+ legendary:{name:'传奇',speed:1.236,walkSpeed:1.2,damage:1.3, chain:3,echo:true, detail:'三连击以重砸收尾，半血后释放双重冲击波'}
 });
 // One division of the guard is one confirmed light hit. Misses never change it.
 export const GUARD=Object.freeze({max:100,light:20,heavy:40,seconds:2.8,bonus:35,refund:30});
@@ -24,6 +24,8 @@ function actor(kind,x,z,health){
 }
 function setAction(a,act,dur,wind=0){
  if(a.kind===2){a.height=0;a.jumpPlan=null}
+ if(!a.kind){a.drawing=null;a.holdTime=0}
+ a.stroke=(a.stroke||0)+1;
  a.act=act;a.dur=dur;a.age=0;a.wind=wind;a.impact=false;a.second=false}
 function face(a,yaw,d){a.yaw=turn(a.yaw,yaw,d)}
 function velocity(a,speed,yaw,dt){a.x+=sin(yaw)*speed*dt;a.z-=cos(yaw)*speed*dt}
@@ -130,6 +132,7 @@ export class Game{
     this.cue.next=act;
    return
   }
+  if(p.drawing&&['light','heavy','skill','execute','ultimate','drink'].includes(act))return;
   if(act==='light')p.suppressLight=false;
   if(this.hero===0){
    const attack=act==='light'||act==='heavy';
@@ -443,6 +446,10 @@ export class Game{
   if(skill&&hero===0){this.send('move',move.name,0);this.castArt(p,move);return}
   this.send('sound',strong||fin?'swing2':move.pose==='thrust'?'rush':'swing');
   this.send('move',move.name||this.spec.skill,p.act==='light'?p.combo+1:0);
+  if(move.hold){
+   this.moons.push({x:p.x,z:p.z,yaw:p.yaw,age:0,hit:new Set(),arena:this.inBoss,edge:move,ink:this.spec.color});
+   this.send('sound','edge');this.shake=.045;return
+  }
   if(skill&&hero===1){
    this.moons.push({x:p.x,z:p.z,yaw:p.yaw,age:0,hit:new Set(),arena:this.inBoss});
    return
@@ -485,16 +492,25 @@ export class Game{
  stepMoons(dt){
   for(const m of this.moons){
    if(m.arena!==this.inBoss){m.age=1;continue}
-   m.age+=dt;velocity(m,18,m.yaw,dt);
+   const speed=m.edge?23:18;
+   m.age+=dt;velocity(m,speed,m.yaw,dt);
    for(const e of this.foes){
     if(!e.hp||m.hit.has(e)||(e.kind===2)!==m.arena)continue;
+    if(m.edge){
+     const dx=e.x-m.x,dz=e.z-m.z,along=dx*sin(m.yaw)-dz*cos(m.yaw);
+     const width=(m.edge===EDGE[1]?1.7:1.25)+(e.kind===2?.46:.25);
+     if(along+speed*m.age>m.edge.range+1e-6||abs(dx*cos(m.yaw)+dz*sin(m.yaw))>width||
+        along>0||along< -dt*speed-.001)continue;
+     m.hit.add(e);this.damageEnemy(e,m.edge.damage,true,m.edge.guard);
+     this.send('spark',e,this.spec.ink,24);continue
+    }
     if(distance(e,m)<(e.kind===2?1.54:1.2)){
      m.hit.add(e);this.damageEnemy(e,SKILLS[1].damage,true,SKILLS[1].guard);
      this.send('pulse',e,1,1.8);
     }
    }
   }
-  this.moons=this.moons.filter(m=>m.age<SKILLS[1].range/18)
+  this.moons=this.moons.filter(m=>m.age<(m.edge?m.edge.range/23:SKILLS[1].range/18))
  }
  startWave(e,phaseChange){
   e.remaining=0;e.echo=this.difficulty.echo;
@@ -675,6 +691,32 @@ export class Game{
   }
   if(c.age>=SEAL.duration)this.finishVictory()
  }
+ // A tap follows the original move, including combo finishers. Holding
+ // past the initial windup suspends the hit until the player lets go.
+ drawEdge(dt,input){
+  const p=this.p;
+  if(p.act!=='heavy'||p.impact||(p.moveSet?.hold&&!p.drawing))return;
+  if(input.heavyHeld && (p.age<.11||p.drawing)){
+   p.holdTime+=dt;
+   if(p.holdTime<.11)return;
+   if(!p.drawing){
+    p.drawing={original:p.moveSet,level:0};p.queue=p.follow='';
+    p.moveSet=EDGE[0];p.wind=.5;p.dur=1.6;
+   }
+   p.age=min(.32,p.holdTime*.69)-dt;
+   const q=p.drawing,available=p.st+q.original.cost;
+   const next=EDGE[q.level];
+   if(next&&p.holdTime+1e-8>=next.hold&&available>=next.cost){
+    q.level++;this.send('sound',q.level===2?'edgeFull':'edgeReady')
+   }
+  }else if(p.drawing){
+   const {original,level}=p.drawing;
+   const move=EDGE[level-1]||original;
+   p.st-=move.cost-original.cost;this.stWait=.51;
+   p.moveSet=move;setAction(p,'heavy',move.dur*this.spec.tempo,move.wind*this.spec.tempo);
+   if(!level)p.age=min(.11,p.wind*.55)
+  }
+ }
  stepPlayer(dt,input){
   const p=this.p,len=min(1,hypot(input.x,input.y)),dir=this.yaw+atan2(input.x,input.y);
   if(len>.06)this.started=true;
@@ -695,6 +737,7 @@ export class Game{
   if(!input.lightHeld)p.suppressLight=false;
   if(!p.suppressLight&&!shield&&input.lightHeld&&!p.queue&&p.st>=this.spec.light&&(p.act==='idle'||p.act==='light'||airAttack)){p.queue='light';p.until=dt*1.5}
   this.actPlayer(dir,len>.06);if(this.cue)return;
+  this.drawEdge(dt,input);
   if(p.act==='stance'&&p.choice&&p.age>=STARFIRE.ready-1e-9)this.releaseArt();
   p.age+=dt;
   let walk=0,run=0;
@@ -726,15 +769,19 @@ export class Game{
    this.stepJump(p,dir,len,dt)
   }else if(p.act==='roll'){
    velocity(p,3.71/.56*PI/2*sin(PI*clamp(p.age/p.dur)),p.yaw,dt)
-  }else if(p.act==='drink'){
-   if(!p.impact&&p.age>=p.wind){
+  }else if(p.drawing||p.act==='drink'){
+   const rate=p.drawing ? .38 : .5;
+   walk=len*rate;
+   if(len>.06)velocity(p,(this.lock?3.97:4.66)*this.spec.speed*walk,dir,dt);
+   face(p,this.lock?bearing(p,this.lock):p.drawing?this.yaw:len>.06?dir:p.yaw,dt*17);
+   if(!p.drawing&&!p.impact&&p.age>=p.wind){
     p.impact=true;this.flasks--;p.hp=min(p.max,p.hp+this.potion);this.send('spark',p,0x92f4c0,45);this.send('sound','heal')
    }
   }else if(p.moveSet&&p.act!=='stun'){
    const m=p.moveSet;
    if(!p.impact){
-    const e=p.act==='skill'&&this.hero===0?this.lock:this.lock||this.near;
-    if(e&&distance(p,e)<(p.act==='skill'?18:4))face(p,bearing(p,e),dt*12);
+    const e=m.hold||p.act==='skill'&&this.hero===0?this.lock:this.lock||this.near;
+    if(e&&distance(p,e)<(p.act==='skill'||m.hold?18:4))face(p,bearing(p,e),dt*12);
     if(m.step){
      const advance=m.step*(clamp(p.age/p.wind)**1.6-clamp((p.age-dt)/p.wind)**1.6);
      const gap=e?max(0,distance(p,e)-(e.kind===2?1.74:1.12)):advance;
@@ -747,7 +794,7 @@ export class Game{
    }
   }
   if(p.act!=='idle'&&p.act!=='parry'&&p.act!=='stance'&&p.age>=p.dur-1e-9){setAction(p,'idle',0);p.moveSet=null}
-  const strafe=this.lock||p.blocking||p.act==='stance';
+  const strafe=this.lock||p.blocking||p.act==='stance'||p.drawing;
   const lateral=strafe?sin(dir-p.yaw)*walk:0;
   p.strafe=mix(p.strafe,lateral,1-exp(-dt*14));
   p.gait=mix(p.gait,(strafe?cos(dir-p.yaw):1)*walk,1-exp(-dt*13));
@@ -778,8 +825,7 @@ export class Game{
    return
   }
   const [duration,wind]=act==='dash'?[1.9,.95]:act==='smash'?[2.04,1.12]:[1.57,.82];
-  // With a 1.2x action clock, a .91s tell plays in .76s, halfway between
-  // the fast and slow legendary sweeps. Recovery is separate from the tell.
+  // Keep the tell and recovery independent of the difficulty clock.
   const legend=this.mode==='legendary',tell=wind+(legend?.09:0);
   const recovery=e.remaining?(legend?.61:.36):(duration-wind)*(legend?1.16:.87);
   setAction(e,act,(tell+recovery)/pace,tell/pace);
@@ -825,7 +871,7 @@ export class Game{
   // Advance only the boss's action clock. Animation, tracking and contact
   // stay in sync. Both kinds of opening use unscaled player time.
   const open=e.act==='broken'||e.act==='parried';
-  if(boss&&!open)dt*=this.difficulty.speed;
+  if(boss&&!open)dt*=e.act==='idle'?(this.difficulty.walkSpeed??this.difficulty.speed):this.difficulty.speed;
   e.cool-=dt;e.age+=dt;
   if(open){
    if(e.age>=e.dur||(e.act==='parried'&&e.dur-e.age<1e-9))this.recoverGuard(e);

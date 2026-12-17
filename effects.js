@@ -1,3 +1,4 @@
+import {edgeLight,edgeWave} from './edge.js';
 import {sealEffects} from './finale.js';
 import {starfireEffects} from './starfire.js';
 import {resonance} from './resonance.js';
@@ -39,6 +40,13 @@ export class Effects{
    return {x:cos(a),y:sin(a),v,z:R()*5-2.5,l:.1+.23*R(),d:.44+.34*R()}
   })};
   this.spark(e,0xffda76,48)
+ }
+ steel(point){
+  for(let i=0;i<32;i++){
+   const a=TAU*i/32,v=1.1+R()*5;
+   this.particles.push({x:point.x,y:point.y,z:point.z,vx:cos(a)*v,vy:R()*7-2,vz:sin(a)*v,
+    life:.14+R()*.29,col:i%3?'#ffb33b':'#fff9cb',size:.012+.035*R()})
+  }
  }
  spark(e,col,count){
   const ink='#'+col.toString(16).padStart(6,'0');
@@ -113,7 +121,9 @@ export class Effects{
    r.age+=dt
   }
   this.rings=this.rings.filter(r=>r.age<r.duration);
+  if(p.drawing)edgeLight(c,p,path,t,g.spec.color);
   for(const m of g.moons){
+   if(m.edge){edgeWave(c,m,path);continue}
    c.globalAlpha=clamp((.81-m.age)*6);
    const pt=(u,k=0)=>[
     m.x+sin(m.yaw)*(.46-1.06*u*u-k)+cos(m.yaw)*u*1.51,
@@ -284,7 +294,7 @@ export class Effects{
    let trail=this.trails.get(a)||[];
    const active=a.act==='skill'||(a===g.p&&!!g.cue),spin=a.moveSet?.pose==='spin',hue=a.act==='reap'?'#49e0c7':a.act==='rift'?'#bd86fb':a.kind?'#ff673d':a.moveSet?.pose==='comet'?'#55eaff':g.spec.color;
    const swipe=active&&spin||abs(a.age-a.wind)<(spin?.235:.165);
-   if(a.hp&&a.wind&&a.act!=='drink'&&swipe&&(!g.cue||a===g.p)){
+   if(a.hp&&a.wind&&!a.drawing&&a.act!=='drink'&&swipe&&(!g.cue||a===g.p)){
     const tip=a.mesh.tip.getWorldPosition(new Vector3());
     const base=a.mesh.weapon.getWorldPosition(new Vector3());
     trail.unshift({p:[tip.x,tip.y,tip.z],h:[base.x,base.y,base.z],life:active?.24:.16});

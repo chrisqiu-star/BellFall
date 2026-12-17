@@ -32,6 +32,12 @@ export class Bells{
  play(name){
   if(!this.ctx||!this.on)return;
   switch(name){
+   case 'edgeReady':this.note(588,.16,.35,0,'sine',880);break;
+   case 'edgeFull':this.bell(880,.53);this.note(1175,.13,.57,.07);break;
+   case 'edge':this.hiss(3520,220,.52,.83);this.note(294,.24,.49,0,'triangle',69);break;
+   case 'steel':
+    this.hiss(7100,900,.12,.65);
+    [816,1382,2210,3560].forEach((f,i)=>this.note(f,.21/(1+.6*i),.51-.06*i,0,'sine',f*.988,.002));break;
    case 'rest':this.bell(220,.68);this.bell(329.63,.33,.42);break;
    case 'lock':this.note(855,.07,.2,0,'sine',566);break;
    case 'drink':this.note(268,.13,.6,0,'sine',660);break;

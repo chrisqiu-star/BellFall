@@ -9,7 +9,7 @@ export function setLanguage(value){
 }
 export function translatePage(){
  document.documentElement.lang=L('zh-CN','en');
- document.title=L('暮钟残响 · Bellfall','Bellfall');
+ document.title=L('暮钟残响 · BellFall','BellFall')+' Beta 0.16';
  for(const el of document.querySelectorAll('[data-zh]')){
   el.dataset.en??=el.textContent;
   el.textContent=L(el.dataset.zh,el.dataset.en)
@@ -32,7 +32,7 @@ const english={
  '震开近敌，接下来 4 秒减伤六成':'Push enemies back and take 60% less damage for 4s.',
  '横斩':'Sweep','返刃':'Backswing','挑月':'Rising Moon','回身':'Whirling Cut','落星':'Falling Star',
  '重击':'Heavy','疾刺':'Lunge','环斩':'Cyclone','碎地':'Earthshatter','追风':'Windrush',
- '凌空斩':'Sky Slash','坠星击':'Starfall','碎冕':'Crownbreaker','天钟陨落':'Bellfall',
+ '剑气':'Sword Wave','满蓄剑气':'Charged Sword Wave','凌空斩':'Sky Slash','坠星击':'Starfall','碎冕':'Crownbreaker','天钟陨落':'Bellfall',
  '轻松':'Story','标准':'Standard','困难':'Hard','传奇':'Legendary',
  '受到的伤害降低，治疗与体力恢复增强':'Take less damage, heal more and recover stamina faster.',
  '单次出招，半血后释放冲击波':'Single attacks. Shockwaves begin at half health.',

@@ -437,7 +437,7 @@ export function knight(scene,kind,hero=0){
    star.flash=captive?.25:broken||counter?.95:p.phase===2?.42:0
   }
   root.flash=max(0,p.flash||0)*.64;
-  weapon.flash=duet?duet.flash:soloPose?soloPose.flash:strike?max(0,1-abs(age-wind)*3.3)*(skill?1.05:.66):0;
+  weapon.flash=p.drawing?.level ? .46*p.drawing.level+.08*sin(t*12) : duet?duet.flash:soloPose?soloPose.flash:strike?max(0,1-abs(age-wind)*3.3)*(skill?1.05:.66):0;
   if(boss){
    const echo=act==='wave'&&p.echo?smooth((age-p.wind-.63)/.56):0;
    crown.flash=counter?.41+.59*(1-time):broken?0:echo*1.17+(p.phase===2?.39+.18*sin(t*5):.06)

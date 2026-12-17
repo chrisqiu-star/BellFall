@@ -29,6 +29,11 @@ export const HEAVY = [
  {name:'环斩',pose:'spin',cost:25,wind:.286,dur:.75,damage:62,range:3.27,arc:Math.PI,step:.79,guard:40},
  {name:'碎地',pose:'slam',cost:27,wind:.36,dur:.87,damage:84,range:3.47,arc:1.9,step:1.16,guard:60}
 ];
+// Costs include the initial heavy strike. A wave replaces its melee hit.
+export const EDGE=[
+ {name:'剑气',pose:'cut',hold:.6,cost:38,damage:110,guard:45,range:7,wind:.17,dur:.52},
+ {name:'满蓄剑气',pose:'cut',hold:1.2,cost:50,damage:170,guard:60,range:12,wind:.17,dur:.55}
+];
 export const RUSH =
  {name:'追风',pose:'thrust',cost:14,wind:.184,link:.34,dur:.47,damage:36,range:2.94,arc:1.02,step:1.33};
 export const AIR = [

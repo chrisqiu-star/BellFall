@@ -4,22 +4,23 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#211c1d">
-<title>Bellfall</title>
+<title>BellFall Beta 0.16</title>
 <link rel="icon" type="image/svg+xml" href="mark.svg">
-<link rel="stylesheet" href="style.css?v=94fe6abde3">
+<link rel="stylesheet" href="style.css?v=fffbcf3cd6">
 <script type="importmap">
 {
   "imports": {
     "./art.js": "./art.js?v=bdc0b1c5cf",
-    "./audio.js": "./audio.js?v=e1b52adb2a",
+    "./audio.js": "./audio.js?v=8e91469d9c",
     "./choreography.js": "./choreography.js?v=d97a95f932",
     "./controls.js": "./controls.js?v=c553c5e31a",
-    "./effects.js": "./effects.js?v=c71c635e62",
+    "./edge.js": "./edge.js?v=c8f161d226",
+    "./effects.js": "./effects.js?v=a7e321c99e",
     "./finale.js": "./finale.js?v=873a4d7b55",
-    "./game.js": "./game.js?v=fe39e2d9d4",
-    "./i18n.js": "./i18n.js?v=7b1cd98e41",
-    "./knight.js": "./knight.js?v=114885c3cd",
-    "./moves.js": "./moves.js?v=6d7a5dd438",
+    "./game.js": "./game.js?v=dfc4f5d138",
+    "./i18n.js": "./i18n.js?v=b8f6f3fe2f",
+    "./knight.js": "./knight.js?v=d0d3942a44",
+    "./moves.js": "./moves.js?v=26f70303e0",
     "./practice.js": "./practice.js?v=6b60d96462",
     "./regalia.js": "./regalia.js?v=9999eef7fe",
     "./render.js": "./render.js?v=1f0f3d7dfa",
@@ -112,6 +113,7 @@
    <div class="seals" id="seals" role="group" aria-label="Select hero" data-zh-aria-label="选择角色"></div>
    <div id="heroDetail"></div>
   </div>
+  <div id="edgeMeter" hidden><span id="edgeLabel"></span><div><i id="edgeFill"></i></div></div>
   <div id="combo" hidden><div id="points"><i></i><i></i><i></i><i></i><i></i></div><span id="moveName"></span></div>
   <div id="artChoices" hidden>
    <div class="stanceHead"><strong data-zh="星火架势">Starfire</strong><span><span data-zh="体力">Stamina</span> <b id="stanceStamina">140</b></span></div>
@@ -204,7 +206,7 @@
    <div id="languages" role="group" aria-label="Language" data-zh-aria-label="语言">
     <button lang="en" data-lang="en">English</button><button lang="zh-CN" data-lang="zh">中文</button>
    </div>
-   <div class="eyebrow">B E L L F A L L</div><h1 data-zh="暮钟残响">Paused</h1>
+   <div class="eyebrow">BELLFALL · BETA 0.16</div><h1 data-zh="暮钟残响">Paused</h1>
    <p id="quest"></p>
    <div class="lookSetting">
     <label for="sensitivity" data-zh="视角灵敏度">Look sensitivity</label>
@@ -257,6 +259,6 @@
  </div>
  <div id="loading"><img src="mark.svg" alt=""><p data-zh="暮钟残响">Bellfall</p><small data-zh="正在载入钟城">Loading the city</small></div>
 </main>
-<script type="module" src="main.js?v=ad05d6de35"></script>
+<script type="module" src="main.js?v=c454ee8955"></script>
 </body>
 </html>

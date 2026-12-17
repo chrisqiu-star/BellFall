@@ -11,6 +11,7 @@ import {createWorld,ground} from './world.js';
 import {knight} from './knight.js';
 import {Game,distance,GUARD,BLOCK,PARRY,BOSS_HP,MODES} from './game.js';
 import {Effects,compass} from './effects.js';
+import {bladeContact} from './edge.js';
 import {Bells} from './audio.js';
 const $=id=>document.getElementById(id),scene=node(),fx=$('fx').getContext('2d'),sky=$('sky').getContext('2d');
 const touch=matchMedia('(pointer:coarse)').matches,box=$('game'),overlay=$('overlay'),keys=new Set(),audio=new Bells();
@@ -18,7 +19,7 @@ const cp=$('compass').getContext('2d');cp.canvas.width=848;cp.canvas.height=120;
 const locations=[['暮钟断桥','THE SUNDERED SPAN'],['落日庭院','THE AMBER COURT'],['守望灯台','VIGIL OF THE LAST LIGHT']];
 let pendingClick=null,W,H,pixels,clock=0,toastTime=0,zoneTime=0,paused=false,game,draw,world,effects,meshes,quality=0,detail=1;
 let joy=[0,0],stick=null,look=null,held=false,mouseBlocked=false,viewLock=false,lockPending=false;
-let rapid=null,shieldPointer=null,controls,campaign=null;
+let heavyPointer=null,rapid=null,shieldPointer=null,controls,campaign=null;
 let sensitivity=readSensitivity();
 const mouseIcon=$('attackKeys').querySelector('svg').outerHTML;
 translatePage();
@@ -26,7 +27,7 @@ const seconds=n=>n+L(' 秒','s');
 function setArea(i){
  if(!locations[i])return;
  put('region',t(locations[i][0]));
- put('english',L(locations[i][1],'BELLFALL'))
+ put('english',L(locations[i][1]+' · β 0.16','BELLFALL · BETA 0.16'))
 }
 function parryHint(){
  const f=touch?t('弹反'):controls.primary('parry'),x=touch?t('处决'):controls.primary('execute');
@@ -141,6 +142,14 @@ function combatUI(dt,p){
  const off=game.started&&(showTime<=0||game.combat||p.move>.1||p.act!=='idle');
  if(off&&showTime>0)showTime=0;
  $('roster').classList.toggle('away',off);
+ $('edgeMeter').hidden=!p.drawing;
+ if(p.drawing){
+  const level=p.drawing.level,st=p.st+p.drawing.original.cost;
+  put('edgeLabel',level===2?L('满蓄剑气','Full charge'):level?L('剑气就绪','Release for wave'):
+    st<38?L('精力不足 · 重击','Low stamina · Heavy'):L('蓄力','Charging'));
+  $('edgeFill').style.transform='scaleX('+min(st<38?0:st<50?.5:1,p.holdTime/1.2)+')';
+  $('edgeMeter').classList.toggle('ready',level>0)
+ }
  if(moveLife>0)moveLife-=dt;
  $('combo').hidden=moveLife<=0||!off||pose;
  if(moveLife>0)$('combo').style.opacity=clamp(moveLife*4)
@@ -215,7 +224,7 @@ function event(type,...args){
 }
 function connect(){[game.p,...game.foes].forEach((a,i)=>a.mesh=meshes[i]);world.orb.visible=!game.relic}
 function release(){
- keys.clear();pendingClick=rapid=shieldPointer=null;look=null;held=false;joy=[0,0];stick=null;$('joy').firstElementChild.style.transform='';
+ keys.clear();pendingClick=rapid=heavyPointer=shieldPointer=null;look=null;held=false;joy=[0,0];stick=null;$('joy').firstElementChild.style.transform='';
  if(document.pointerLockElement&&document.exitPointerLock)document.exitPointerLock()
 }
 function grab(){
@@ -341,7 +350,7 @@ function updateHints(){
  const guide=[
   ['移动 · 奔跑',directions+' · '+key('sprint')],
   ['转动视角',L('鼠标 / ','Mouse / ')+['lookUp','lookLeft','lookDown','lookRight'].map(key).join(' ')],
-  ['轻击 · 长按连击',all('light')],['重击',all('heavy')],
+  ['轻击 · 长按连击',all('light')],[L('重击 · 长按剑气','Heavy / Hold for wave'),all('heavy')],
   ['跳跃',key('jump')],['翻滚',all('roll')],
   ['特殊技能',key('skill')],['锁定 · 解锁',all('lock')],
   ['按住格挡 · 骑士',key('block')],['精准弹反 · 骑士',key('parry')+' · '+seconds(PARRY.active)],
@@ -388,7 +397,7 @@ function displayMode(){
   b.setAttribute('aria-pressed',id===game.mode);
   b.querySelector('.modeName').lastChild.textContent=t(m.name);
   b.querySelector('small').textContent=t(m.detail);
-  b.setAttribute('aria-label',t(m.name)+L('，守钟人生命值 ','. Boss health ')+BOSS_HP[id]+L('，攻速 ','. Speed ')+Math.round(m.speed*100)+'%'+L('，伤害 ','. Damage ')+Math.round(m.damage*100)+'%. '+t(m.detail))
+  b.setAttribute('aria-label',t(m.name)+L('，守钟人生命值 ','. Boss health ')+BOSS_HP[id]+L('，攻速 ','. Speed ')+Math.round(m.speed*1000)/10+'%'+L('，伤害 ','. Damage ')+Math.round(m.damage*100)+'%. '+t(m.detail))
  }
  updateBoss()
 }
@@ -402,7 +411,7 @@ function modePanel(open){
 }
 function buildModes(){
  try{game.setDifficulty(localStorage.getItem(modeStore))}catch{}
- const stat=v=>Math.round(v*100)+'%';
+ const stat=v=>Math.round(v*1000)/10+'%';
  for(const [id,mode] of Object.entries(MODES)){
   const button=document.createElement('button');
   button.dataset.mode=id;
@@ -503,7 +512,7 @@ function bind(){
   perform(e.code)
  });
  addEventListener('keyup',e=>keys.delete(normalize(e.code)));
- addEventListener('blur',()=>{keys.clear();held=false;rapid=pendingClick=shieldPointer=null;if(!paused&&game.combat&&game.state==='play')pause(true)});
+ addEventListener('blur',()=>{keys.clear();held=false;rapid=heavyPointer=pendingClick=shieldPointer=null;if(!paused&&game.combat&&game.state==='play')pause(true)});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();if(!paused&&game.started&&game.state==='play')pause(true)}});
  box.addEventListener('contextmenu',e=>e.preventDefault());
  box.addEventListener('pointerdown',e=>{
@@ -520,7 +529,7 @@ function bind(){
   if(act==='menu'){perform(code);return}
   held=true;grab();
   if(pendingClick){perform(pendingClick.code);pendingClick=null}
-  if((mouseBlocked||!box.requestPointerLock)&&(act==='light'||act==='heavy')&&(e.buttons&(e.buttons-1))===0){
+  if((mouseBlocked||!box.requestPointerLock)&&act==='light'&&(e.buttons&(e.buttons-1))===0){
    pendingClick={code,x:e.clientX,y:e.clientY,since:performance.now()}
   }else perform(code)
  });
@@ -558,6 +567,7 @@ function bind(){
  addEventListener('pointermove',drag);
  function up(e){
   if(e.pointerId===rapid)rapid=null;
+  if(e.pointerId===heavyPointer)heavyPointer=null;
   if(e.pointerId===shieldPointer)shieldPointer=null;
   if(e.pointerId===stick){stick=null;joy=[0,0];dot.style.transform=''}
   if(look&&e.pointerId===look.id)look=null;
@@ -570,6 +580,7 @@ function bind(){
  for(const b of document.querySelectorAll('[data-act]'))b.onpointerdown=e=>{
   if(paused)return;audio.wake();const ready=game.p.act==='stance';game.input(b.dataset.act);
   if(b.dataset.act==='light'&&!ready){rapid=e.pointerId;b.setPointerCapture(e.pointerId)}
+  if(b.dataset.act==='heavy'&&!ready){heavyPointer=e.pointerId;b.setPointerCapture(e.pointerId)}
   if(b.dataset.act==='block'){shieldPointer=e.pointerId;b.setPointerCapture(e.pointerId)}
  };
  $('potion').onclick=()=>game.input('drink');$('prompt').onclick=()=>game.input('use');
@@ -588,6 +599,7 @@ function input(dt){
  scaledView(game,sensitivity,(key('lookRight')-key('lookLeft'))*dt*2.18,(key('lookDown')-key('lookUp'))*dt*1.13);
  return {x:key('right')-key('left')+joy[0],y:key('forward')-key('back')+joy[1],
   blockHeld:shieldPointer!==null||controls.isDown(keys,'block'),
+  heavyHeld:heavyPointer!==null||controls.isDown(keys,'heavy'),
   lightHeld:rapid!==null||controls.isDown(keys,'light'),
   sprint:controls.isDown(keys,'sprint')||(!game.combat&&hypot(...joy)>.95)}
 }
@@ -730,6 +742,12 @@ async function boot(){
    const hidden=game.finale&&a.kind===1||distance(a,p)>34||a!==p&&distance(a,cam)<1.34;
    if(hidden){a.mesh.root.visible=false;a.mesh.sh.visible=false}
    else a.mesh.pose(a,clock,distance(a,cam)<18)
+  }
+  if(game.state==='play'&&!game.cue){
+   const contact=bladeContact(p,game.foes);
+   if(contact){
+    effects.steel(contact);audio.play('steel');game.shake=max(game.shake,.035)
+   }
   }
   eclipse=game.boss.phase===2?min(1,eclipse+dt*.76):0;
   const key=[cam.yaw,cam.pitch,cam.f,W,H,eclipse].map(n=>n.toFixed(4)).join('/');
