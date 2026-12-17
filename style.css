@@ -1,4 +1,4 @@
-@font-face{font-family:Bell;src:url(bell.woff?v=c9081d20a5) format('woff');font-display:swap}
+@font-face{font-family:Bell;src:url(bell.woff?v=07c2ba8dfb) format('woff');font-display:swap}
 :root{color-scheme:dark;--gold:#edca8c;--ivory:#fff1cd;--line:#eed29998;--margin:clamp(19px,2.65vw,58px);--base:clamp(14px,1.1vw,18px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none}
 body,html,#game,#hud,#overlay,#loading,.veil,#hurt,#scene,#sky,#fx{margin:0;position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
@@ -305,7 +305,7 @@ section p{font-size:clamp(16px,1.25vw,20px);line-height:1.7;letter-spacing:.08em
 .shotTitle i{width:clamp(50px,8vw,145px);height:1px;background:linear-gradient(90deg,transparent,#ffeeb0);position:relative}
 .shotTitle i:after{content:"";position:absolute;right:-1px;top:0;width:.24em;height:.24em;transform:translate(50%,-50%) rotate(45deg);background:#ffefc2;border:1px solid var(--accent);box-shadow:0 0 8px var(--accent)}
 .shotTitle i:last-child{transform:rotate(180deg)}
-#hud.inShot{visibility:hidden}
+#hud.inShot{visibility:hidden;opacity:0}
 #hud.inShot button{pointer-events:none}
 #hud.inShot #roster{visibility:hidden}
 #pause .keys{margin-top:.8em}
@@ -601,3 +601,48 @@ html:lang(en) #combo{letter-spacing:.035em}
 @media (min-width:641px) and (max-width:1140px) and (pointer:fine){
  html:lang(en) #hud:not(.fighting) :is(#skill,#ultimate)>span{font-size:12px;gap:.3em}
 }
+
+/* Camera settings use the same fine brass line as the two-column guide. */
+.lookSetting{
+ display:grid;grid-template-columns:auto minmax(95px,1fr) 4.2em auto;align-items:center;
+ gap:clamp(10px,1.3vw,22px);margin:.65em auto 1.05em;width:min(98%,570px);
+ color:var(--ivory);font-size:max(15px,1em)
+}
+.lookSetting output{color:#ffdb96;text-align:right;font-variant-numeric:tabular-nums}
+#sensitivity{cursor:pointer;appearance:none;background:transparent;margin:0;width:100%;height:30px;touch-action:pan-y;accent-color:#ffcf7e}
+#sensitivity::-webkit-slider-runnable-track{height:4px;background:linear-gradient(90deg,#d8a24f,#ffdc97 var(--position),#6a533c var(--position),#6a533c);box-shadow:0 0 0 1px #281c12}
+#sensitivity::-webkit-slider-thumb{appearance:none;width:14px;height:14px;transform:rotate(45deg);margin-top:-5px;border:2px solid #ffdf9b;background:#ac6e2e;box-shadow:0 0 0 2px #271912,0 0 10px #ec9d3a}
+#sensitivity:focus-visible{outline:1px solid #d3a35e;outline-offset:5px}
+#resetSensitivity{padding:.31em .72em;color:#e8c287;border:1px solid #c797566b;font-size:max(14px,.93em)}
+#aftermath{
+ position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;
+ align-items:center;text-align:center;padding:10vh 3vw 6.4vh;pointer-events:none;
+ background:linear-gradient(#100c16c9,transparent 30%,transparent 63%,#080610e8);
+ text-shadow:0 3px 9px #170d09,0 0 16px #170d09;animation:revealEnd .67s ease-out both
+}
+@keyframes revealEnd{from{opacity:0}to{opacity:1}}
+#fallen{font-size:clamp(26px,3.1vw,60px);letter-spacing:.15em;color:#ffe5ad}
+html:lang(en) #fallen{letter-spacing:.046em}
+.sealOptions{display:grid;justify-items:center;gap:1.05em}
+#sealChoice,#continueChoice,#skipSeal{display:flex;align-items:center;justify-content:center;gap:.7em;text-shadow:0 2px 7px #140c03}
+#sealChoice{
+ font-size:clamp(21px,2vw,36px);padding:.54em 1.9em;letter-spacing:.045em;
+ color:#fff3d0;background:linear-gradient(90deg,transparent,#27150eee 18%,#513018ef 50%,#28150eef 82%,transparent);
+ border-block:1px solid;border-image:linear-gradient(90deg,transparent,#c48a43 18%,#ffe2a6,#cb8c47 82%,transparent) 1
+}
+#sealChoice kbd,#continueChoice kbd,#skipSeal kbd{display:inline-flex;align-items:center;justify-content:center;
+ min-width:1.72em;min-height:1.65em;padding:.07em .38em;border:1px solid currentColor;border-radius:3px;font:inherit}
+#sealChoice kbd{color:#f8cf87;font-size:.85em}
+.sealVerb{font-size:.69em;color:#fbd591;letter-spacing:.03em}
+#continueChoice,#skipSeal{font-size:clamp(15px,1.15vw,22px);color:#e4d9c4;padding:.41em .71em}
+#continueChoice kbd,#skipSeal kbd{font-size:.84em}
+#skipSeal{position:absolute;bottom:0;right:2.6vw;min-height:6%;opacity:.84}
+@media(max-width:570px){
+ .lookSetting{grid-template-columns:1fr auto auto;gap:.45em 1em}
+ .lookSetting label{text-align:left}
+ #sensitivity{grid-column:1/-1;grid-row:2}
+ #sealChoice{padding-inline:.72em;gap:.57em;flex-wrap:wrap}
+ .sealVerb{display:none}
+ #aftermath{padding:9vh 2vw 6vh}
+}
+@media(max-height:520px){#aftermath{padding:6vh 2vw 2vh}.sealOptions{gap:.2em}#sealChoice{padding-block:.2em}#fallen{font-size:22px}}

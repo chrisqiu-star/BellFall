@@ -84,10 +84,13 @@ export function renderer(canvas,textures){
    }
    if(n.hideClose){
     if(hypot(cam.x-x,cam.z-z)<n.hideClose)return;
-    const a=cam.subject;
-    if(a){
+    // During Bellfall, protect both lines of sight from foreground columns.
+    for(let j=0;j<(cam.secondSubject?2:1);j++){
+     const a=j?cam.secondSubject:cam.subject;
+     if(!a)continue;
      const u=a.x-cam.x,v=a.z-cam.z,t=((x-cam.x)*u+(z-cam.z)*v)/(u*u+v*v);
-     if(t>0&&t<.94&&hypot(cam.x+u*t-x,cam.z+v*t-z)<n.hideClose*.86)return
+     const clearance=cam.secondSubject?n.hideClose*1.24:n.hideClose*.86;
+     if(t>0&&t<.94&&hypot(cam.x+u*t-x,cam.z+v*t-z)<clearance)return
     }
    }
   }

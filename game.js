@@ -1,3 +1,4 @@
+import {SEAL} from './finale.js';
 import {L,t} from './i18n.js';
 import {STAMINA,SENTINEL,HEROES,LIGHT,HEAVY,RUSH,AIR,SKILLS,STARFIRE,leap,EXECUTE,ULTIMATE,WINGS,CHARGE} from './moves.js';
 import {cos,sin,hypot,atan2,min,max,clamp,abs,PI,mix,exp} from './render.js';
@@ -39,7 +40,7 @@ export class Game{
   if(this.checkpoint)for(let i=0;i<3;i++)if(this.defeated.has(i)){this.foes[i].hp=0;this.foes[i].fall=2}
   this.boss=this.foes[3];this.stWait=0;this.flasks=3;this.lock=null;this.inBoss=false;this.combat=false;
   this.waves=[];this.blades=[];this.yaw=0;this.pitch=.091;this.started=this.checkpoint;this.state='play';this.endTime=0;this.result='';this.area=this.checkpoint?2:0;
-  this.cue=null;this.energy=0;
+  this.cue=null;this.energy=0;this.finale=null;this.sealQueued=false;this.sealed=false;
   this.shake=0;this.damageGlow=0;this.hitStop=0;this.helped=false;this.breakCount=0;this.send('area',this.area);this.send('reset')
  }
  get bossMax(){return BOSS_HP[this.mode]}
@@ -99,7 +100,28 @@ export class Game{
   if(!this.lock)this.yaw=wrap(this.yaw+y);
   this.pitch=clamp(this.pitch+p,-.18,.49)
  }
+ // A defensive input supersedes both the active stroke and buffered combo.
+ // Spent stamina and damage already dealt remain, pending hit frames do not.
+ interruptMelee(){
+  const p=this.p;
+  const queued=p.act==='idle'&&(p.queue==='light'||p.queue==='heavy');
+  if(!queued&&p.act!=='light'&&p.act!=='heavy')return;
+  p.queue=p.follow=p.choice='';p.moveSet=null;p.chain=p.combo=p.until=0;
+  p.reverse=false;p.suppressLight=true;
+  setAction(p,'idle',0);this.send('cancelMelee')
+ }
+ get canSeal(){
+  return !this.boss.hp&&this.inBoss&&!this.sealed&&!this.finale?.done&&
+   (this.finale?.waiting===true||this.state==='play'&&!!this.cue)
+ }
  input(act){
+  if(act==='seal'){
+   if(this.canSeal){
+    if(this.state==='win')this.startSeal();
+    else this.sealQueued=true
+   }
+   return
+  }
   if(this.state!=='play')return;
   const p=this.p;this.started=true;
   if(this.cue){
@@ -108,6 +130,7 @@ export class Game{
     this.cue.next=act;
    return
   }
+  if(act==='light')p.suppressLight=false;
   if(this.hero===0){
    const attack=act==='light'||act==='heavy';
    if(p.act==='stance'){
@@ -126,8 +149,14 @@ export class Game{
   if(act==='block'||act==='parry'){
    if(this.hero!==0){this.send('toast','烬羽骑士专属  ·  赤日盾',1.2);return}
    // Commit once, on the key edge. A tap cannot queue another parry.
-   if(act==='block'||p.act!=='idle'||p.queue==='execute'||p.queue==='ultimate')return;
+   const swinging=p.act==='light'||p.act==='heavy';
+   if(act==='block'){
+    if(p.st>0)this.interruptMelee();
+    return
+   }
+   if(!swinging&&(p.act!=='idle'||p.queue==='execute'||p.queue==='ultimate'))return;
    if(p.st<PARRY.cost){this.send('tired');this.send('toast','体力不足，无法弹反',.8);return}
+   this.interruptMelee();
    p.queue=p.follow='';p.chain=0;p.moveSet=null;p.blocking=false;
    p.st-=PARRY.cost;this.stWait=.66;
    setAction(p,'parry',PARRY.active);this.send('sound','parryStart');
@@ -271,7 +300,7 @@ export class Game{
    return
   }
   const link=p.act==='light'&&p.age>=p.link;
-  const evade=(dodge||key==='jump')&&(p.act==='light'||p.act==='heavy')&&p.age>p.wind+.075;
+  const evade=(dodge||key==='jump')&&(p.act==='light'||p.act==='heavy');
   const rollAttack=p.act==='roll'&&p.age>.483&&atk;
   const artDodge=(dodge||key==='jump')&&this.hero===0&&p.act==='skill'&&p.age>=p.wind+.1;
   if(p.act!=='idle'&&!artDodge&&!evade&&!rollAttack&&!(link&&(atk||key==='skill')))return;
@@ -288,6 +317,10 @@ export class Game{
   const cost=key==='light'?spec.light:move?.cost??({roll:21,jump:10,drink:0,skill:0}[key]);
   if(cost===undefined){p.queue='';return}
   if(p.st<cost){if(p.until<.08)this.send('tired');return}
+  if(evade){
+   const next=key==='jump'?p.follow:'';
+   this.interruptMelee();p.follow=next
+  }
   p.queue='';p.moveSet=move;p.chain=0;p.reverse=false;
   if(key==='drink'){
    if(!this.flasks||p.hp===p.max){this.send('toast',this.flasks?'生命值已满':'余晖瓶已空，返回灯台可补充',1.25);return}
@@ -515,7 +548,10 @@ export class Game{
     if(!boss)this.send('toast','钟屑  +75',1.45)
    }
    e.aggro=false;e.fall=0;this.send('spark',e,0xff9b48,48);
-   if(boss){this.waves=[];this.blades=[];e.height=0;if(!this.cue)this.end('win')}return
+   if(boss){
+    this.waves=[];this.blades=[];e.height=0;e.bound=true;
+    if(!this.cue)this.end('win')
+   }return
   }
   if(boss){
    if(broken)return; // Extra hits cannot shorten, refresh or chain the stun.
@@ -569,7 +605,76 @@ export class Game{
    setAction(p,'stun',stun);p.chain=0;p.moveSet=null
   }
  }
- end(outcome){this.p.blocking=false;this.state='ending';this.result=outcome;this.endTime=0;this.lock=null;this.send('sound',outcome);this.send('ending')}
+ end(outcome){
+  const p=this.p,b=this.boss;
+  p.blocking=false;this.state='ending';this.result=outcome;this.endTime=0;this.lock=null;
+  if(outcome==='win'){
+   // Back out of the bell's footprint. At the arena rim, pivot towards
+   // the free side so clamping the player cannot leave them inside the bell.
+   const initial=bearing(p,b),d=distance(p,b),target=clamp(d,3.96,6.2);
+   const radius=hypot(b.x,b.z-center),inward=atan2(b.x,center-b.z);
+   const limit=radius+target<=11.95?PI:
+    Math.acos(clamp((radius**2+target**2-11.95**2)/(2*radius*target),-1,1));
+   const axis=inward+clamp(wrap(initial-inward),-limit,limit);
+   this.finale={waiting:true,done:false,age:0,axis,initial,target,x:b.x,z:b.z,from:p.yaw,facing:b.yaw,
+    gap:d,side:cos(axis)*b.x+sin(axis)*(b.z-center)>0?-1:1};
+   p.queue=p.choice=p.follow='';p.chain=0;p.moveSet=null;p.shove=0;
+   b.aggro=false;b.shove=b.move=b.run=0;b.remaining=0;b.bound=true;
+   setAction(b,'bound',0);setAction(p,'idle',0);
+   this.combat=false;this.hitStop=0;this.moons.length=this.blades.length=this.waves.length=0
+  }
+  this.send('sound',outcome==='win'?'yield':outcome);this.send('ending')
+ }
+ startSeal(){
+  const c=this.finale;
+  if(!c?.waiting||c.done)return;
+  this.sealQueued=false;c.waiting=false;c.age=0;
+  this.state='sealing';this.arts.length=0;
+  setAction(this.p,'seal',SEAL.duration,SEAL.impact);
+  this.p.rite=this.boss.rite=c;
+  this.send('sealStart');this.send('sound','sealDraw')
+ }
+ finishVictory(){
+  const c=this.finale;
+  if(!c||c.done||this.state==='ending')return;
+  this.sealed=!c.waiting;c.done=true;
+  if(this.sealed)c.age=SEAL.duration;
+  this.state='win';this.send('sound','win');this.send('result','win')
+ }
+ stepFinale(dt){
+  const c=this.finale,b=this.boss,p=this.p;
+  if(c.done)return;
+  const smooth=u=>(u=clamp(u),u*u*(3-2*u));
+  b.age+=dt;p.raise=max(0,p.raise-7*dt);p.height=max(0,p.height-dt*5);
+  if(this.state==='ending'){
+   this.endTime+=dt;
+   const u=smooth(this.endTime/1.17);
+   const angle=turn(c.initial,c.axis,u);
+   p.yaw=turn(c.from,angle,smooth(this.endTime/.42));
+   b.yaw=turn(c.facing,angle+PI,smooth(this.endTime/.59));
+   const gap=mix(c.gap,c.target,u);
+   p.x=c.x-sin(angle)*gap;p.z=c.z+cos(angle)*gap;this.restrict(p);
+   const stride=sin(PI*u)*min(1,abs(c.target-c.gap)*2+abs(wrap(c.axis-c.initial)));
+   animate(p,stride,c.gap>9?stride:0,dt);p.gait=stride*(c.gap<3.96?-1:1);
+   p.age+=dt;
+   if(this.endTime>=1.32){
+    this.state='win';p.move=p.run=p.gait=p.strafe=0;
+    c.axis=p.yaw=bearing(p,b);c.gap=distance(p,b);
+    if(this.sealQueued)this.startSeal();else this.send('sealReady')
+   }
+   return
+  }
+  if(c.waiting)return;
+  const prev=c.age;
+  c.age=p.age=min(SEAL.duration,prev+dt);
+  for(const [at,sound] of SEAL.beats){
+   if(prev<at&&c.age>=at){
+    this.send('sound',sound);
+    if(at===SEAL.impact){p.impact=true;this.shake=.185;this.send('sealImpact')}
+   }
+  }
+  if(c.age>=SEAL.duration)this.finishVictory()
+ }
  stepPlayer(dt,input){
   const p=this.p,len=min(1,hypot(input.x,input.y)),dir=this.yaw+atan2(input.x,input.y);
   if(len>.06)this.started=true;
@@ -587,7 +692,8 @@ export class Game{
     p.moveSet=null;setAction(p,'idle',0)
    }
   }
-  if(!shield&&input.lightHeld&&!p.queue&&p.st>=this.spec.light&&(p.act==='idle'||p.act==='light'||airAttack)){p.queue='light';p.until=dt*1.5}
+  if(!input.lightHeld)p.suppressLight=false;
+  if(!p.suppressLight&&!shield&&input.lightHeld&&!p.queue&&p.st>=this.spec.light&&(p.act==='idle'||p.act==='light'||airAttack)){p.queue='light';p.until=dt*1.5}
   this.actPlayer(dir,len>.06);if(this.cue)return;
   if(p.act==='stance'&&p.choice&&p.age>=STARFIRE.ready-1e-9)this.releaseArt();
   p.age+=dt;
@@ -817,7 +923,12 @@ export class Game{
   const p=this.p;
   p.blockKick=max(0,p.blockKick-dt*3.9);
   this.shake=max(0,this.shake-dt*.42);this.damageGlow=max(0,this.damageGlow-dt*1.43);
-  for(let a of [p,...this.foes]){if(!a.hp)a.fall+=dt;a.flash=max(0,a.flash-dt*6.75)}
+  for(let a of [p,...this.foes]){if(!a.hp&&!a.bound)a.fall+=dt;a.flash=max(0,a.flash-dt*6.75)}
+  if(this.finale){
+   for(const a of this.arts)a.age+=dt;
+   this.arts=this.arts.filter(a=>a.age<a.duration);
+   this.stepFinale(dt);return
+  }
   if(this.state==='ending'){
    for(const a of this.arts)a.age+=dt;
    this.arts=this.arts.filter(a=>a.age<a.duration);
@@ -833,6 +944,7 @@ export class Game{
   if(this.lock&&(!this.lock.hp||distance(p,this.lock)>18))this.lock=null;
   if(this.lock)this.yaw=turn(this.yaw,bearing(p,this.lock),dt*7.75);
   this.stepPlayer(dt,input);
+  if(this.state!=='play')return;
   if(this.cue){this.stepSpecial(dt);return}
   this.stepMoons(dt);this.stepArts(dt);
   if(this.state!=='play')return;

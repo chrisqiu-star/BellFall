@@ -1,5 +1,7 @@
 import {t,L,language,setLanguage,translatePage} from './i18n.js';
 import {GuardPractice} from './practice.js';
+import {createBell,finaleCamera,SEAL,bellMotion} from './finale.js';
+import {readSensitivity,setSensitivity,scaledView} from './sensitivity.js';
 import {stageCamera} from './choreography.js';
 import {createControls,normalize} from './controls.js';
 import {HEROES,CHARGE,STARFIRE,STAMINA,SENTINEL} from './moves.js';
@@ -17,6 +19,7 @@ const locations=[['暮钟断桥','THE SUNDERED SPAN'],['落日庭院','THE AMBER
 let pendingClick=null,W,H,pixels,clock=0,toastTime=0,zoneTime=0,paused=false,game,draw,world,effects,meshes,quality=0,detail=1;
 let joy=[0,0],stick=null,look=null,held=false,mouseBlocked=false,viewLock=false,lockPending=false;
 let rapid=null,shieldPointer=null,controls,campaign=null;
+let sensitivity=readSensitivity();
 const mouseIcon=$('attackKeys').querySelector('svg').outerHTML;
 translatePage();
 const seconds=n=>n+L(' 秒','s');
@@ -46,7 +49,7 @@ function heroInfo(){
  const z=touch?t('格挡'):controls.primary('block'),f=touch?t('弹反'):controls.primary('parry');
  const chip=BLOCK.fraction*100+'%';
  const block=L('按住 '+z+' 格挡正面攻击，承受 '+chip+' 伤害','Hold '+z+' to guard · Take '+chip+' frontal damage');
- const parry=L('单按 '+f+' 弹反，承受 '+chip+' 伤害，成功可处决','Tap '+f+' to parry · Take '+chip+' damage and unlock an execution');
+ const parry=L('按 '+f+' 可打断普攻并弹反。承受 '+chip+' 伤害，成功可处决','Tap '+f+' to interrupt a swing and parry. Take '+chip+' damage and unlock an execution.');
  for(const [id,name] of [['block',block],['parry',parry]]){
   $(id).title=name;$(id).setAttribute('aria-label',name)
  }
@@ -117,8 +120,15 @@ function combatUI(dt,p){
  $('parry').classList.toggle('active',active);
  $('parry').classList.toggle('cooling',recover||p.st<PARRY.cost);
  put('parryTitle',recover?seconds((Math.ceil((p.dur-p.age)*10)/10).toFixed(1)):t('弹反'));
- $('cinema').hidden=!special;
- $('hud').classList.toggle('inShot',!!special);
+ const finale=game.finale,cast=game.state==='sealing';
+ $('cinema').hidden=!special&&!cast;
+ $('hud').classList.toggle('inShot',!!special||!!finale);
+ $('aftermath').hidden=!(game.state==='win'&&finale?.waiting&&!finale.done);
+ $('skipSeal').hidden=!cast||finale.age<.8;
+ if(cast){
+  $('cinema').style.opacity=clamp(finale.age*2.4)*clamp((SEAL.duration-finale.age)*2.1);
+  $('shotName').parentElement.style.opacity=clamp((3.4-finale.age)*1.35)
+ }else $('shotName').parentElement.style.opacity=1;
  if(special){
   const amount=clamp(special.age*5)*clamp((special.dur-special.age)*4);
   $('cinema').style.opacity=amount
@@ -147,6 +157,15 @@ function shotTitle(shot){
 function event(type,...args){
  switch(type){
  case 'hero':equip();break;
+ case 'cancelMelee':
+  pendingClick=rapid=null;effects.trails.delete(game.p);moveLife=0;break;
+ case 'sealReady':
+  release();$('aftermath').hidden=false;box.focus({preventScroll:true});break;
+ case 'sealStart':
+  $('aftermath').hidden=true;release();effects.reset();box.focus({preventScroll:true});
+  put('shotName',L('暮钟封印','Bellfall'));break;
+ case 'sealImpact':
+  effects.spark(game.boss,0xffdd7a,84);effects.land(game.boss);break;
  case 'move':
   put('moveName',t(args[0]));moveLife=.82;
   $('points').hidden=!args[1];
@@ -173,7 +192,9 @@ function event(type,...args){
  case 'reset':showTime=moveLife=0;effects.reset();toastTime=0;$('rupture').hidden=true;break;
  case 'area':zoneTime=3.7;setArea(args[0]);break;
  case 'toast':toast(...args);break;
- case 'sound':audio.play(args[0]);break;
+ case 'sound':
+  if(args[0]==='parryStart')pendingClick=null;
+  audio.play(args[0]);break;
  case 'tired':$('st').parentNode.animate([{opacity:.25},{opacity:1}],260);break;
  case 'spark':effects.spark(...args);break;
  case 'hit':effects.hit(...args);break;
@@ -208,10 +229,12 @@ function noGrab(){
 }
 function showResult(out){
  release();const win=out==='win';
+ $('aftermath').hidden=$('cinema').hidden=$('skipSeal').hidden=true;
  $('pause').hidden=true;$('result').hidden=false;overlay.hidden=false;
  $('outTop').textContent=win?'THE FINAL CHIME':'DUSK RETURNS';
- put('outTitle',win?L('暮钟长鸣','Victory'):L('灯火熄灭','Light faded'));
- const text=win?L('守钟人已倒下。钟城再次听见了自己的回响。','The Bellkeeper has fallen. The city rings again.'):
+ put('outTitle',game.sealed?L('暮钟长鸣','Seal complete'):win?L('守钟人已败','Victory'):L('灯火熄灭','Light faded'));
+ const text=game.sealed?L('守钟人已封入暮钟。最后一缕钟声，归于你的剑锋。','The Bellkeeper is sealed. The last echo rests in your blade.'):
+  win?L('守钟人已倒下。钟城再次听见了自己的回响。','The Bellkeeper has fallen. The city rings again.'):
   L('观察敌人的抬手动作，在攻击落下前翻滚。','Watch the windup and roll just before impact.');
  const duration=floor(game.time/60)+'m '+floor(game.time%60)+'s';
  const stats=win?L('用时 '+floor(game.time/60)+' 分 '+floor(game.time%60)+' 秒 · 倒下 '+game.deaths+' 次 · 钟屑 '+game.score,
@@ -221,7 +244,7 @@ function showResult(out){
  put('retry',win?L('重新踏上断桥','New journey'):L('从灯台苏醒','Respawn'));$('again').hidden=!win
 }
 function retry(bossOnly=false){
- if(!['win','dead'].includes(game.state))return;
+ if(!['win','dead'].includes(game.state)||game.finale&&!game.finale.done)return;
  if(bossOnly){game.defeated.delete(3);game.score=max(0,game.score-500);game.kills=max(0,game.kills-1)}
  game.reset(game.state==='dead'||bossOnly,bossOnly);connect();resetCamera();
  overlay.hidden=true;$('result').hidden=true;release();audio.play('rest')
@@ -311,7 +334,7 @@ function updateHints(){
  put('practice',t(campaign?'退出练习':'弹反练习'));
  put('resume',t(campaign?'继续练习':'继续游戏'));
  put('quest',campaign?L('每轮练习一招，自动恢复生命。退出后回到原进度。','One move per round. Health resets and your journey stays saved.'):
-  game.inBoss?L('轻击削一格韧性，重击削两格。破防后有 '+GUARD.seconds+' 秒可以追击。','Light hits remove one poise segment, heavy hits two. A break lasts '+GUARD.seconds+'s.'):
+  game.inBoss?L('破防后有 '+GUARD.seconds+' 秒追击。击败守钟人后按 P 封印。','A poise break lasts '+GUARD.seconds+'s. Press P after victory to seal the Bellkeeper.'):
   game.area===1&&!game.relic?L('庭院东侧藏有日晶，能使你的攻击力提升 25%。','Find the Sunstone in the eastern courtyard for 25% more attack.'):
   L('沿断桥向北，击败最后的守钟人。','Cross the bridge to the north and defeat the last Bellkeeper.'));
  put('quality',t('画质')+' · '+t(['自动','精细','流畅'][quality]));
@@ -414,6 +437,21 @@ function bind(){
  buildRoster();buildModes();updateHints();languageUI();
  $('language').onclick=()=>changeLanguage(language==='en'?'zh':'en');
  for(const button of document.querySelectorAll('[data-lang]'))button.onclick=()=>changeLanguage(button.dataset.lang);
+ function updateSensitivity(value,persist=true){
+  sensitivity=persist?setSensitivity(value):value;
+  const slider=$('sensitivity');
+  slider.value=String(sensitivity);
+  slider.style.setProperty('--position',(sensitivity-20)/2.3+'%');
+  slider.setAttribute('aria-valuetext',sensitivity+'%');
+  put('sensitivityValue',sensitivity+'%')
+ }
+ updateSensitivity(sensitivity,false);
+ $('sensitivity').oninput=e=>updateSensitivity(e.target.value);
+ $('resetSensitivity').onclick=()=>updateSensitivity(100);
+ const castSeal=()=>{audio.wake();game.input('seal')};
+ $('sealChoice').onclick=castSeal;
+ $('continueChoice').onclick=()=>game.finishVictory();
+ $('skipSeal').onclick=()=>game.finishVictory();
  function perform(code){
   const act=controls.action(code);
   if(!act)return;
@@ -443,6 +481,19 @@ function bind(){
    return
   }
   if(e.metaKey||e.altKey)return;
+  if(paused&&e.target===$('sensitivity')&&/^(Arrow|Page|Home|End)/.test(e.code))return;
+  // P is contextual. Keep every existing combat binding, including pause.
+  if(!paused&&game.canSeal&&e.code==='KeyP'){
+   e.preventDefault();if(!e.repeat)castSeal();return
+  }
+  if(game.finale&&!game.finale.done){
+   if(e.code==='Enter'){
+    e.preventDefault();
+    if(!e.repeat&&(game.state==='win'||game.state==='sealing'&&game.finale.age>=.8))game.finishVictory()
+   }else if(e.code==='Space'&&e.target.closest('button'))return;
+   else if(!e.repeat&&controls.action(e.code)==='mute')sound();
+   return
+  }
   if(e.ctrlKey&&normalize(e.code)!=='Control'&&!keys.has('Control'))return;
   if(paused&&e.target.closest('button')&&(e.code==='Space'||e.code==='Enter'))return;
   if(e.code==='Escape'||e.code==='Enter'||controls.action(e.code)||e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
@@ -486,7 +537,7 @@ function bind(){
   if(paused||!(document.pointerLockElement||held))return;
   if(abs(e.movementX)>400||abs(e.movementY)>300)return;
   if(pendingClick&&hypot(e.clientX-pendingClick.x,e.clientY-pendingClick.y)>5)pendingClick=null;
-  game.changeView(e.movementX*.0034,e.movementY*.00235)
+  scaledView(game,sensitivity,e.movementX*.0034,e.movementY*.00235)
  });
  document.addEventListener('pointerlockerror',noGrab);
  document.addEventListener('pointerlockchange',()=>{
@@ -500,7 +551,7 @@ function bind(){
    const rect=$('joy').getBoundingClientRect(),x=e.clientX-rect.left-rect.width/2,y=e.clientY-rect.top-rect.height/2;
    const d=max(hypot(x,y),40);joy=[x/d,-y/d];dot.style.transform='translate('+x*30/d+'px,'+y*30/d+'px)'
   }else if(look&&e.pointerId===look.id){
-   game.changeView((e.clientX-look.x)*.0068,(e.clientY-look.y)*.0044);look.x=e.clientX;look.y=e.clientY
+   scaledView(game,sensitivity,(e.clientX-look.x)*.0068,(e.clientY-look.y)*.0044);look.x=e.clientX;look.y=e.clientY
   }
  }
  $('joy').onpointerdown=e=>{stick=e.pointerId;e.target.setPointerCapture(e.pointerId);drag(e)};
@@ -534,7 +585,7 @@ function input(dt){
  if(pendingClick&&controls.action(pendingClick.code)==='light'&&held&&performance.now()-pendingClick.since>130){
   keys.add(pendingClick.code);pendingClick=null;game.input('light')
  }
- game.changeView((key('lookRight')-key('lookLeft'))*dt*2.18,(key('lookDown')-key('lookUp'))*dt*1.13);
+ scaledView(game,sensitivity,(key('lookRight')-key('lookLeft'))*dt*2.18,(key('lookDown')-key('lookUp'))*dt*1.13);
  return {x:key('right')-key('left')+joy[0],y:key('forward')-key('back')+joy[1],
   blockHeld:shieldPointer!==null||controls.isDown(keys,'block'),
   lightHeld:rapid!==null||controls.isDown(keys,'light'),
@@ -610,18 +661,30 @@ function viewpoint(dt){
  const focus=game.lock?Math.atan2(side,range+distance(p,game.lock))*.71*lockBlend:
   Math.atan2(side,range+11)*stanceLens;
  const normal=camera(p.x-sin(yaw)*range+cos(yaw)*side+r(),height+r(),p.z+cos(yaw)*range+sin(yaw)*side+r(),yaw-focus,pitch,fov,W/H);
- return stageCamera(normal,game,W/H,fov)
+ return game.finale?finaleCamera(normal,game,W/H,fov):stageCamera(normal,game,W/H,fov)
 }
 async function boot(){
  const [bg,tile]=await Promise.all([image('dusk.png'),image('stone.png')]);size();
  const pano=skyPanorama(bg);draw=renderer($('scene'),textures(tile));
  scene.fixed=node(scene);world=createWorld(scene.fixed,node(scene));effects=new Effects(fx,world);
+ const bell=createBell(scene);
  meshes=[0,1,1,1,2].map(k=>knight(scene,k));game=new Game(world.obstacles,event);heroes=[meshes[0]];connect();bind();
  let prev=0,lastFrame=0,frames=0,average=0,lastStep=0,lastSky='',lastCost=0,eclipse=0;
  function render(now){
-  if(paused||['dead','win'].includes(game.state)||document.hidden){prev=0;requestAnimationFrame(render);return}
+  if(paused||game.state==='dead'||game.finale?.done||document.hidden){prev=0;requestAnimationFrame(render);return}
   if(!game.started&&lastFrame>0&&now-lastFrame<29){requestAnimationFrame(render);return}
-  let dt=prev?min((now-prev)*.001,.205):.016;prev=now;lastFrame=now;clock+=dt;
+  // Cap combat catch-up to keep inputs fair. Let the cinematic follow
+  // visible real time, even on the software renderer. Keep a frame at impact.
+  const rite=game.finale;
+  let dt=prev?min((now-prev)*.001,rite?2:.205):.016;
+  let carry=0;
+  if(game.state==='sealing'){
+   if(rite.age===0)dt=min(dt,.045);
+   if(rite.age<SEAL.impact&&rite.age+dt>SEAL.impact+.065){
+    carry=rite.age+dt-SEAL.impact-.065;dt-=carry
+   }
+  }
+  prev=now-carry*1000;lastFrame=now;clock+=dt;
   const start=performance.now(),command=input(dt);
   for(let s=dt;s>.000001;s-=1/90)game.tick(min(s,1/90),command);
   // Practice swaps both actors atomically at the start of each round.
@@ -631,7 +694,12 @@ async function boot(){
   const power=game.moons.length?1.32:p.act==='skill'?1.18*sin(Math.PI*p.age/p.dur):
    p.ward>0?.28*min(1,p.ward):0;
   const bolt=game.arts.find(a=>a.flying);
-  if(game.cue?.wings){
+  bell.update(game.finale);
+  if(game.finale){
+   const c=game.finale,b=bellMotion(c.age);
+   cam.source={x:c.x-1.67*sin(c.axis),y:ground(c.z)+1.65+.9*b.y,z:c.z+1.67*cos(c.axis),
+    ink:0xffcc76,power:c.waiting?.56:1.13+1.96*b.shock+.38*sin(c.age*4)}
+  }else if(game.cue?.wings){
    const w=game.cue;
    cam.source={x:p.x+sin(w.axis)*.95,y:ground(p.z)+1.96+p.height,z:p.z-cos(w.axis)*.95,ink:0xff7321,
     power:clamp(w.age*5)*clamp((w.dur-w.age)*5)*(1.45+clamp(1-6*abs(w.age-w.wind)))}
@@ -655,10 +723,11 @@ async function boot(){
    const e=game.boss;cam.source={x:e.x,y:ground(e.z)+1.22,z:e.z,ink:0xffb343,power:1.13*(1-e.age/.48)}
   }
   if(p.act==='idle'&&p.move>.62&&clock-lastStep>Math.PI/((10.18+p.run*2.34)*game.spec.speed)){audio.play('step');lastStep=clock}
-  audio.music(game.inBoss,game.boss.phase);
+  if(!game.finale)audio.music(game.inBoss,game.boss.phase);
   world.update(clock,p);world.orb.visible=!game.relic;cam.subject=p;
+  if(game.finale)cam.secondSubject=game.boss;
   for(let a of [p,...game.foes]){
-   const hidden=distance(a,p)>34||a!==p&&distance(a,cam)<1.34;
+   const hidden=game.finale&&a.kind===1||distance(a,p)>34||a!==p&&distance(a,cam)<1.34;
    if(hidden){a.mesh.root.visible=false;a.mesh.sh.visible=false}
    else a.mesh.pose(a,clock,distance(a,cam)<18)
   }

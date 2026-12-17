@@ -1,4 +1,5 @@
 import {emberShield} from './shield.js';
+import {sealingPose} from './finale.js';
 import {solo} from './choreography.js';
 import {swordPose,twoHands,rightGrip} from './swordplay.js';
 import {cowl,antlers,offhand} from './regalia.js';
@@ -173,8 +174,10 @@ export function knight(scene,kind,hero=0){
  const pose=(p,t,near=true)=>{
   const duet=shield?swordPose(p,t):null;
   const {act,age,dur,walk,move,run}=p,m=!foe&&!duet?p.moveSet:null;
-  root.visible=sh.visible=p.hp>0||p.fall<1.16;if(!root.visible)return;
-  const victim=foe&&p.cue,soloPose=!foe&&p.cue&&!duet?solo(p.cue,!!shield):null;
+  const captive=boss&&p.bound;
+  root.visible=sh.visible=captive?!(p.rite?.age>=4.84):p.hp>0||p.fall<1.16;
+  if(!root.visible)return;
+  const victim=foe&&p.cue,soloPose=p.act==='seal'?sealingPose(age):!foe&&p.cue&&!duet?solo(p.cue,!!shield):null;
   const brace=victim?smooth(victim.age/.32):0;
   const stagger=victim?sin(PI*clamp((victim.age-victim.wind)/.51)):0;
   const token=(victim?'marked':act)+'-'+p.combo+'-'+(m?.pose||'-')+(foe&&p.reverse?'-reverse':'');
@@ -195,13 +198,13 @@ export function knight(scene,kind,hero=0){
   const hefty=vault||rift||motion==='slam'||act==='smash'||act==='wave';
   const begin=jump?p.airStart:0,end=m?.again||p.wind;
   const charge=strike?smooth((age-begin)/max(.055,p.wind-begin-.076))*(1-smooth((age-end-.077)/max(.08,dur-end-.083))):0;
-  const rt=act==='roll'?sin(time*PI):0,drink=act==='drink'?sin(time*PI):0,stun=act==='stun'?sin(time*PI):0,down=p.hp<=0?smooth(p.fall/.85):0;
+  const rt=act==='roll'?sin(time*PI):0,drink=act==='drink'?sin(time*PI):0,stun=act==='stun'?sin(time*PI):0,down=p.hp<=0&&!captive?smooth(p.fall/.85):0;
   const guarding=shield&&!duet?smooth(p.raise||0):0,kick=guarding*(p.blockKick||0)**2;
   const beat=act==='parry'?sin(PI*time):0;
   const miss=act==='recover'?sin(PI*time):0;
   const ready=foe?0:max(p.aim||0,guarding)*(1-charge);
   const broken=act==='broken',counter=act==='parried';
-  const baseKneel=broken?smooth(age/.275)*smooth((dur-age)/.28):
+  const baseKneel=act==='bound'?smooth(age/.71):broken?smooth(age/.275)*smooth((dur-age)/.28):
    counter?.48*smooth((age-.095)/.21)*smooth((dur-age)/.2):0;
   const kneel=victim?mix(baseKneel,(boss?1:.42)*(1-.39*stagger),brace)*(1-smooth((victim.age-victim.dur+.3)/.3)):baseKneel;
   const reel=(broken?sin(PI*clamp(age/.26)):counter?1.33*sin(PI*clamp(age/.34)):0)*(1-brace);
@@ -343,12 +346,20 @@ export function knight(scene,kind,hero=0){
     shoulder.rotation.z+=s*.73*stagger;
    }
   }
+  if(act==='bound'){
+   chest.rotation.x-=.17*kneel;
+   head.rotation.x+=.38*kneel;
+   for(const {s,shoulder,elbow} of arms){
+    shoulder.rotation.x+=kneel*(s>0?.84:.28);
+    elbow.rotation.x+=kneel*(s>0?.36:.16)
+   }
+  }
   if(duet)twoHands(arms,hip,chest,duet);
   if(ease<1)joints.forEach((n,i)=>n.quaternion.slerp(anchors[i],1-ease));
   root.updateMatrixWorld(true);v3.setFromMatrixPosition(hand.matrixWorld);roll.worldToLocal(v3);weapon.position.copy(v3);
   if(shield){
    // Fold the shield into sparks before the left wrist reaches the hilt.
-   const scale=duet?duet.shield:mix(shieldFrom,1,smooth((ease-.27)/.73));
+   const scale=p.act==='seal'?1-soloPose.blend:duet?duet.shield:mix(shieldFrom,1,smooth((ease-.27)/.73));
    shield.visible=scale>.025;shield.scale.setScalar(max(.002,scale));
    // Solve the socket after joint blending so the grip never leaves the hand.
    v3.setFromMatrixPosition(arms[0].palm.matrixWorld);roll.worldToLocal(v3);
@@ -390,6 +401,7 @@ export function knight(scene,kind,hero=0){
   if(rift)v3.lerp(new Vector3(.46-.53*f,cos(f*2.13),-sin(.3+f*1.53)),charge).normalize();
   if(rt>0)v3.lerp(new Vector3(1,-.12,.08),smooth(rt*2)).normalize();
   if(kneel>0)v3.lerp(new Vector3(.58,-.118,-.83),kneel).normalize();
+  if(act==='bound')v3.lerp(new Vector3(.08,-.81,-.58),kneel).normalize();
   if(soloPose){
    const a=soloPose,b=a.blend;
    v3.set(mix(v3.x,a.blade[0],b),mix(v3.y,a.blade[1],b),mix(v3.z,a.blade[2],b)).normalize()
@@ -399,7 +411,7 @@ export function knight(scene,kind,hero=0){
    weapon.position.addScaledVector(v3,-rightGrip*duet.blend)
   }
   if(ease<1)v3.lerp(lastAxis,1-ease).normalize();
-  if((vault||rift||reap||soloPose||(!foe&&!rt&&!down))&&v3.y<0){
+  if((captive||vault||rift||reap||soloPose||(!foe&&!rt&&!down))&&v3.y<0){
    // Keep the tip on the actual floor, including the slope before the arena.
    const origin=weapon.getWorldPosition(new Vector3());
    const end=roll.localToWorld(weapon.position.clone().addScaledVector(v3,tip.position.y));
@@ -409,6 +421,7 @@ export function knight(scene,kind,hero=0){
     v3.set(v3.x*length,minY,v3.z*length).normalize()
    }
   }
+  if(boss)weapon.scale.setScalar(act==='bound'?1-.97*smooth((age-.38)/.83):1);
   bladeAxis.copy(v3);weapon.quaternion.setFromUnitVectors(UP,v3);weapon.rotateY(-.21);
   weapon.updateMatrixWorld(true);cast(p,near);
   clothUpdate(t,run+move*.32+.33*(soloPose?.step||0),rt+.78*kneel+(soloPose?.drop||0),twist+spin*charge+(soloPose?.swirl||duet?.swirl||0),air);
@@ -421,7 +434,7 @@ export function knight(scene,kind,hero=0){
   crown.scale.setScalar(1-.23*kneel);
   if(boss){
    for(let i=0;i<seals.length;i++)seals[i].visible=p.poise>i*20&&p.hp>0;
-   star.flash=broken||counter?.95:p.phase===2?.42:0
+   star.flash=captive?.25:broken||counter?.95:p.phase===2?.42:0
   }
   root.flash=max(0,p.flash||0)*.64;
   weapon.flash=duet?duet.flash:soloPose?soloPose.flash:strike?max(0,1-abs(age-wind)*3.3)*(skill?1.05:.66):0;

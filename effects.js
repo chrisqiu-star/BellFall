@@ -1,3 +1,4 @@
+import {sealEffects} from './finale.js';
 import {starfireEffects} from './starfire.js';
 import {resonance} from './resonance.js';
 import {HEROES} from './moves.js';
@@ -240,6 +241,7 @@ export class Effects{
   this.arcana(g,t,dt,path,project,H);
   if(g.cue&&!g.cue.wings)resonance(c,g,cam,project,path);
   starfireEffects(c,g,cam,project,path,t);
+  if(g.finale)sealEffects(c,g,cam,project,path,t);
   const burst=this.burst;
   if(burst){
    const u=burst.age,k=1-Math.pow(1-clamp(u/.64),3),p=project(burst.x,burst.y,burst.z);

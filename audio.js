@@ -113,6 +113,31 @@ export class Bells{
     if(name==='impact')this.note(72,.58,.6,0,'sine',27);break;
    case 'hurt':this.hiss(1342,68,.45,.93);this.note(117,.63,.56,0,'triangle',22);break;
    case 'phase':this.bell(82,1.44);this.bell(110,.9,.41);this.hiss(165,75,1.9,.42);break;
+   case 'yield':
+    this.bell(98,.79);this.bell(146.83,.49,.32);break;
+   case 'sealDraw':
+    this.hiss(103,1630,1.57,.54);
+    [146.83,220,293.66,440,587.33].forEach((f,i)=>this.note(f,.118,2.78,i*.17,'sine',f*1.002,.23));break;
+   case 'sealChain':
+    this.hiss(4200,190,.69,.63);
+    [587,880,1175,1760].forEach((f,i)=>this.bell(f,.31,i*.154));break;
+   case 'sealCrown':
+    this.bell(110,.84);this.bell(329.63,.47,.31);
+    this.note(55,.22,2.47,0,'triangle',110,1.58);break;
+   case 'sealLock':
+    this.bell(440,.6);this.hiss(774,4510,.67,.42);break;
+   case 'sealFall':
+    this.hiss(2703,71,.78,1);this.note(222,.38,.77,0,'triangle',46,.49);break;
+   case 'sealToll':
+    this.hiss(1480,42,1.46,.93);
+    this.note(126,.9,1.34,0,'triangle',30);
+    this.bell(55,1.43);this.bell(110,1.06,.08);this.bell(220,.64,.14);
+    this.bell(329.63,.41,.3);break;
+   case 'sealEcho':
+    this.bell(164.81,.72);this.hiss(116,2705,1.52,.36);
+    [330,494,659,988].forEach((f,i)=>this.note(f,.13,1.87,i*.18,'sine',f*1.007,.26));break;
+   case 'sealEmber':
+    this.bell(659,.52);this.bell(987.77,.35,.14);break;
    case 'dead':this.note(146.83,.33,2.21,0,'triangle',65);this.bell(55);break;
    case 'win':[146.83,220,293.66,369.99,440,587.33].forEach((f,i)=>this.bell(f,.72,i*.25));break;
    case 'step':this.hiss(237,121,.143,.29);break
